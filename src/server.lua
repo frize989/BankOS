@@ -219,7 +219,7 @@ local function handle(sender,m)
   if not original then reply(sender,m,{ok=false,error="Original payment not found."}); return end
   for _,tx in ipairs(db.transactions) do if tx.kind=="PAYMENT_REFUND_OUT" and tx.note=="Refund for "..original.id then reply(sender,m,{ok=false,error="This payment has already been refunded."}); return end end
   local customer=db.accounts[original.account]; local merchant=nil
-  for _,tx in ipairs(db.transactions) do if tx.kind=="PAYMENT_IN" and tx.note=="From NOVA ID "..original.account and tx.amount==original.amount and tx.timestamp==original.timestamp then merchant=db.accounts[tx.account]; break end end
+  for _,tx in ipairs(db.transactions) do if tx.kind=="PAYMENT_IN" and tx.reference==original.id then merchant=db.accounts[tx.account]; break end end
   if not customer or not merchant or merchant.balance<original.amount then reply(sender,m,{ok=false,error="Merchant funds are unavailable for this refund."}); return end
   local oldCustomer,oldMerchant=customer.balance,merchant.balance
   merchant.balance=merchant.balance-original.amount; customer.balance=customer.balance+original.amount
@@ -267,7 +267,7 @@ local function handle(sender,m)
   if a.balance<amount then reply(sender,m,{ok=false,error="Insufficient funds."}); return end
   local oldA,oldB=a.balance,target.balance; a.balance=a.balance-amount; target.balance=target.balance+amount
   local kind=m.type=="PAY" and "PAYMENT" or "TRANSFER"
-  local tx=record(kind.."_OUT",a.id,amount,m.type=="PAY" and ("Shop purchase: "..tostring(m.description or "Purchase")) or ("To NOVA ID "..target.id)); record(kind.."_IN",target.id,amount,"From NOVA ID "..a.id)
+  local tx=record(kind.."_OUT",a.id,amount,m.type=="PAY" and ("Shop purchase: "..tostring(m.description or "Purchase")) or ("To NOVA ID "..target.id)); record(kind.."_IN",target.id,amount,"From NOVA ID "..a.id); db.transactions[#db.transactions].reference=tx
   local saved,e=saveDatabase(); if not saved then a.balance=oldA; target.balance=oldB; db.transactions[#db.transactions]=nil; db.transactions[#db.transactions]=nil; db.next_transaction=db.next_transaction-2; reply(sender,m,{ok=false,error="Database save failed: "..tostring(e)}); return end
   reply(sender,m,{ok=true,balance=a.balance,transaction=tx}); return
  end
