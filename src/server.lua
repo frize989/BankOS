@@ -4,7 +4,6 @@ if config.role~="server" then printError("This computer is not assigned the serv
 if not pcall(common.openModem) then printError("No modem found. Attach a modem."); return end
 local DATA_DIR,DB_PATH,BACKUP_PATH,TEMP_PATH="data","data/bank.db","data/bank.db.bak","data/bank.db.tmp"
 local BACKUP_DIR="data/backups"
-if not fs.exists(BACKUP_DIR) then fs.makeDir(BACKUP_DIR) end
 local PROTOCOL=config.protocol or common.PROTOCOL
 local settingsOk,settings=pcall(dofile,"settings.lua"); if not settingsOk or type(settings)~="table" then printError("Cannot load central device settings."); return end
 if fs.exists("settings.local.lua") then
@@ -17,6 +16,7 @@ if fs.exists("settings.local.lua") then
  end
 end
 if not fs.exists(DATA_DIR) then fs.makeDir(DATA_DIR) end
+if not fs.exists(BACKUP_DIR) then fs.makeDir(BACKUP_DIR) end
 local function newDatabase() return {schema=1,next_account=100001,next_transaction=1,next_card=1,accounts={},transactions={},cards={}} end
 local function readDatabase(path)
  if not fs.exists(path) then return nil end
@@ -167,6 +167,42 @@ local function handle(sender,m)
   record("PIN_RESET",a.id,0,"Banker PIN reset"); local saved,e=saveDatabase(); if not saved then a.pin_salt,a.pin_hash,a.pin_failures,a.pin_locked_until=oldSalt,oldHash,oldFailures,oldLock; table.remove(db.transactions); db.next_transaction=db.next_transaction-1; reply(sender,m,{ok=false,error=e}); return end
   reply(sender,m,{ok=true}); return
  end
+ if m.type=="CARD_BLOCK" or m.type=="CARD_UNBLOCK" then
+  if not bankerAuth(sender,m) or role~="banker" then reply(sender,m,{ok=false,error="Banker login required."}); return end
+  local card=db.cards[tostring(m.card_id or "")]
+  if not card then reply(sender,m,{ok=false,error="Card not found."}); return end
+  if card.status=="PENDING" then reply(sender,m,{ok=false,error="Pending cards cannot be managed."}); return end
+  local previous=card.status; card.status=m.type=="CARD_BLOCK" and "BLOCKED" or "ACTIVE"
+  record(m.type,card.account,0,card.id)
+  local saved,e=saveDatabase()
+  if not saved then card.status=previous; table.remove(db.transactions); db.next_transaction=db.next_transaction-1; reply(sender,m,{ok=false,error="Database save failed: "..tostring(e)}); return end
+  reply(sender,m,{ok=true,status=card.status}); return
+ end
+ if m.type=="ACCOUNT_BLOCK" or m.type=="ACCOUNT_UNBLOCK" or m.type=="ACCOUNT_CLOSE" then
+  if not bankerAuth(sender,m) or role~="banker" then reply(sender,m,{ok=false,error="Banker login required."}); return end
+  local a=db.accounts[tostring(m.account or "")]
+  if not a then reply(sender,m,{ok=false,error="NOVA ID not found."}); return end
+  if m.type=="ACCOUNT_CLOSE" and a.balance~=0 then reply(sender,m,{ok=false,error="Account can only be closed with a zero balance."}); return end
+  if m.type=="ACCOUNT_CLOSE" then
+   for _,card in pairs(db.cards) do if card.account==a.id and card.status=="ACTIVE" then reply(sender,m,{ok=false,error="Block all active cards before closing this account."}); return end end
+  end
+  local previous=a.status
+  a.status=m.type=="ACCOUNT_BLOCK" and "BLOCKED" or (m.type=="ACCOUNT_UNBLOCK" and "ACTIVE" or "CLOSED")
+  record(m.type,a.id,0,"Account status changed by banker")
+  local saved,e=saveDatabase()
+  if not saved then a.status=previous; table.remove(db.transactions); db.next_transaction=db.next_transaction-1; reply(sender,m,{ok=false,error="Database save failed: "..tostring(e)}); return end
+  reply(sender,m,{ok=true,status=a.status}); return
+ end
+ if m.type=="CUSTOMER_SET_PIN" then
+  if role~="atm" then reply(sender,m,{ok=false,error="ATM only."}); return end
+  local a,err=cardAccount(sender,m); if not a then reply(sender,m,{ok=false,error=err}); return end
+  if not validPin(m.new_pin) then reply(sender,m,{ok=false,error="New PIN must be exactly 6 digits."}); return end
+  local oldSalt,oldHash,oldFailures,oldLock=a.pin_salt,a.pin_hash,a.pin_failures,a.pin_locked_until
+  setPin(a,m.new_pin); record("CUSTOMER_PIN_CHANGE",a.id,0,"Customer changed PIN")
+  local saved,e=saveDatabase()
+  if not saved then a.pin_salt,a.pin_hash,a.pin_failures,a.pin_locked_until=oldSalt,oldHash,oldFailures,oldLock; table.remove(db.transactions); db.next_transaction=db.next_transaction-1; reply(sender,m,{ok=false,error=tostring(e)}); return end
+  reply(sender,m,{ok=true}); return
+ end
  if m.type=="CARD_CHECK" then reply(sender,m,{ok=false,error="Use a PIN-authenticated customer operation instead."}); return end
  if m.type=="BALANCE" or m.type=="HISTORY" then
   if not bankerAuth(sender,m) then reply(sender,m,{ok=false,error="Banker login required."}); return end
@@ -199,7 +235,10 @@ local function handle(sender,m)
   if m.type=="PAY" and (targetId=="" or targetId=="SET_MERCHANT_NOVA_ID") then reply(sender,m,{ok=false,error="Merchant NOVA ID is not configured in settings.local.lua."}); return end
   local target=db.accounts[targetId]; local amount=tonumber(m.amount)
   if not target or target.status~="ACTIVE" or target.id==a.id then reply(sender,m,{ok=false,error="Invalid destination account."}); return end
+  local limits=(settings.limits or {})
+  local configuredLimit=m.type=="PAY" and tonumber(((settings.computers[tostring(sender)] or {}).payment_limit) or limits.payment) or tonumber(limits.transfer)
   if not amount or amount<1 or amount>1000000000 or amount%1~=0 then reply(sender,m,{ok=false,error="Amount must be a whole number."}); return end
+  if configuredLimit and configuredLimit>0 and amount>configuredLimit then reply(sender,m,{ok=false,error="Configured transaction limit exceeded."}); return end
   if a.balance<amount then reply(sender,m,{ok=false,error="Insufficient funds."}); return end
   local oldA,oldB=a.balance,target.balance; a.balance=a.balance-amount; target.balance=target.balance+amount
   local kind=m.type=="PAY" and "PAYMENT" or "TRANSFER"
