@@ -53,9 +53,9 @@ function M.new(localId)
  if not fs.exists(keyPath) then error("Network key is missing. Run crypto_setup install.") end
  local h=fs.open(keyPath,"r"); local master=h.readAll(); h.close()
  if #master~=32 then error("Network key must be exactly 32 bytes.") end
- local derive=blake3.deriveKey("NOVA Bank Rednet ChaCha20-Poly1305 v1")
  local function directionKey(fromId,toId)
-  return derive(master,tostring(fromId)..":"..tostring(toId))
+  local context="NOVA Bank Rednet ChaCha20-Poly1305 v1|"..tostring(fromId)..":"..tostring(toId)
+  return blake3.deriveKey(context)(master,32)
  end
  local function counterPath(kind,peer)
   return "data/secure_"..kind.."_"..tostring(peer)..".dat"
