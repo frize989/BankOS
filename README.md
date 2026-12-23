@@ -39,8 +39,10 @@ The banker menu supports blocking/unblocking accounts and cards, and closing an 
 Configure limits in `settings.local.lua`:
 - `limits.transfer`: maximum amount per transfer.
 - `limits.payment`: default maximum amount per payment.
+- `limits.daily_transfer`: maximum total outgoing transfers per account per UTC day.
+- `limits.daily_payment`: maximum total shop payments per account per UTC day.
 - `computers["252"].payment_limit`: per-terminal payment limit.
-Set a limit to `0` or omit it to disable that limit. These are per-transaction limits, not daily limits.
+Set a limit to `0` or omit it to disable that limit. Set a limit to `0` or omit it to disable it. The daily limits use UTC calendar days and are calculated from the transaction ledger.
 
 ## Security limitations
 This is an experimental Minecraft-world system, not real-world banking. All terminals share one network secret; a compromised device can impersonate another. Six-digit PINs have limited entropy. The shop terminal's keyboard is not a trusted customer keypad, so customers should enter their PIN themselves and shield it. Card files can be copied. Counter files must never be deleted or rolled back while reusing the same key. Database backups are not encrypted. Use disposable test accounts and marks only. Manual timestamped backups are stored in `data/backups/`; use `restore bank-<timestamp>.db` from the server console and type `RESTORE` to confirm.
