@@ -4,7 +4,7 @@ if not pcall(common.openModem) then printError("No modem found. Attach a modem."
 local role=({...})[1] or config.role; if role~=config.role then printError("Role mismatch. Assigned role: "..tostring(config.role)); return end
 local serverId=tonumber(config.server_id) or 0; if serverId<=0 then printError("Central server ID is missing."); return end
 local protocol=config.protocol or common.PROTOCOL
-local secureOk,secure=pcall(function() return require("lib.secure").new(os.getComputerID()) end)
+local secureOk,secure=pcall(function() return dofile("lib/secure.lua").new(os.getComputerID()) end)
 if not secureOk then printError("Secure transport initialization failed: "..tostring(secure)); return end
 local counter=0
 local function ask(m)

@@ -1,3 +1,4 @@
+package.path = "/?.lua;/?/init.lua;" .. package.path
 local blake3 = require("ccryptolib.blake3")
 local aead = require("ccryptolib.aead")
 local M = {}
