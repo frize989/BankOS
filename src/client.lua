@@ -116,7 +116,8 @@ local function shopMenu()
      if confirm=="yes" then
       local result=ask({type="PAY",card_id=card,pin=pin,amount=amount,description=description})
       if result then
-       if not fs.exists("receipts") then fs.makeDir("receipts") end\n       local receiptPath="receipts/"..result.transaction..".txt"; local receipt=fs.open(receiptPath,"w")\n       if receipt then receipt.write("NOVA BANK PAYMENT RECEIPT\\nTransaction: "..result.transaction.."\\nItem: "..description.."\\nAmount: "..amount.." marks\\nRemaining balance: "..result.balance.." marks\\n"); receipt.close() end
+       if not fs.exists("receipts") then fs.makeDir("receipts") end\n       local receiptPath="receipts/"..result.transaction..".txt"; local receipt=fs.open(receiptPath,"w")
+       if receipt then receipt.write("NOVA BANK PAYMENT RECEIPT\\nTransaction: "..result.transaction.."\\nItem: "..description.."\\nAmount: "..amount.." marks\\nRemaining balance: "..result.balance.." marks\\n"); receipt.close() end
        print("PAYMENT APPROVED"); print("Receipt: "..result.transaction); print("Saved: "..receiptPath); print("Remaining balance: "..result.balance.." marks")
       end
      else print("Payment cancelled.") end
