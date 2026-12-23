@@ -7,20 +7,20 @@ All user-facing software text, source comments, and documentation must remain in
 - [x] Central server startup
 - [x] ATM, banker, and shop launch commands
 - [x] Rednet connection test
-- [ ] Verify on the user's Minecraft world
+- [ ] Verify on the user's Minecraft world, including restore and payment-refund tests
 
 ## Phase 2 - Core banking
 - [x] Persistent account database
 - [ ] Customer identity and account creation
 - [x] Transaction ledger
-- [ ] Balance inquiry and transfers
+- [x] Balance inquiry and transfers
 - [x] Backup and restore
 
 ## Phase 3 - Banking terminals
 - [x] Banker permissions and account management
 - [x] ATM interface
 - [x] NOVA Pay shop payments
-- [ ] Transaction receipts and audit log
+- [x] Transaction receipts and audit log
 
 ## Phase 4 - Cards and security
 - [x] Floppy-based bank cards
@@ -32,3 +32,16 @@ All user-facing software text, source comments, and documentation must remain in
 - [ ] Item deposit workflow with inventory verification
 - [ ] Reserve accounting
 - [ ] NOVA Interbank Network (NIN)
+
+
+## Recent implementation batch
+- [x] Block and unblock bank cards
+- [x] Block and unblock accounts
+- [x] Close zero-balance accounts after active cards are blocked
+- [x] Customer PIN change at the ATM
+- [x] Banker audit view with originating computer ID
+- [x] One-time shop payment refunds by original transaction ID
+- [x] Local payment receipts
+- [x] Configurable per-transaction transfer and payment limits
+- [ ] Runtime verification on CC:Tweaked; Lua changes have not yet been tested in the Minecraft world
+- [ ] Daily aggregate limits, per-employee permissions, encrypted database/backups, per-device keys, key rotation, physical item custody, and multi-branch settlement remain future work
