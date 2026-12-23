@@ -2,39 +2,39 @@
 
 NOVA Bank is an experimental in-game banking system for Minecraft 1.21.1 NeoForge and CC:Tweaked. All project text and terminal output are in English. No external banking service is used.
 
-## Device assignments
-- 251: Central Server
-- 250: Banker Workstation
-- 252: Shop Terminal
+## Devices
+- 251: Central server and persistent database
+- 250: Banker workstation
+- 252: Shop terminal
 - 253: ATM
 
-## Banking features
-- Persistent central account database at `data/bank.db`, with backup.
-- Banker account creation, manual credit/debit, balance and transaction history.
-- Bank card issuance to standard CC:Tweaked floppy disks.
-- ATM card recognition and server-side active-card lookup.
-- Automatic update and role startup.
+## Existing banking functions
+- Persistent account database at `data/bank.db` and backup at `data/bank.db.bak`.
+- Banker account creation, manual mark credit/debit, balance and transaction history.
+- Floppy card issuance and server-side card recognition.
+- ATM account access, transfers, and shop payments remain locked pending customer authentication.
 
 ## Encrypted Rednet transport
-- Requests and responses are encrypted with ChaCha20-Poly1305.
-- BLAKE3 derives separate directional keys from the shared 32-byte network secret.
-- Each direction uses a persistent monotonic counter to form unique per-message nonces.
-- The receiver authenticates the packet before accepting its payload and rejects stale/replayed counters.
-- Counter state is stored in `data/secure_*.dat`; do not delete or roll these files back.
-- The shared secret is stored locally in `data/network.key` and must never be committed or shared.
+- Requests and responses use ChaCha20-Poly1305 authenticated encryption.
+- BLAKE3 context-based derivation creates a separate key for each direction.
+- A 96-bit nonce is formed from a 32-bit keyed-context digest and a persistent 64-bit counter.
+- The receiver authenticates before deserializing and accepting a message.
+- Per-peer transmit and receive counters are persisted under `data/secure_*.dat`.
+- Do not delete, restore, or roll back these counter files while retaining the same network key.
+- The shared 32-byte network secret is stored locally at `data/network.key`; never commit or share it.
 
-Run `crypto_test` on each computer after updating to check local encryption, tamper rejection, decryption, and replay rejection. This is a local component test; it does not prove that the four computers have matching keys or that the network is secure.
+Run `crypto_test` on all four computers. It tests both directions, altered-tag rejection, replay rejection, and persistent counters using a local peer simulation. It does not test actual Rednet delivery.
 
-## Disk drives
-Attach a CC:Tweaked disk drive to the Banker (250) and ATM (253). Use a blank writable floppy disk to issue a card. Keep the network-key floppy offline and physically secure.
+## Key handling
+Generate the network secret on computer 251 with `crypto_setup create`, then install it on the other devices with `crypto_setup install`. Compare fingerprints using `crypto_setup verify`. Keep the key floppy offline and secure.
 
-## Update
-Update the central server first, then the terminals. Run `nova update` and reboot each computer.
+## Still disabled
+- Customer PIN enrollment and verification.
+- ATM balance and transaction history.
+- Transfers between accounts.
+- Shop payments.
 
-## Features still locked
-- ATM balance/history access is blocked until customer PIN authentication is implemented and tested.
-- Transfers and shop payments are disabled.
-- Card recognition is not customer authentication.
+These remain disabled until customer authentication, rate limiting, recovery behavior, and device identity have been implemented and tested.
 
 ## Security limitations
-This is experimental software for a trusted private Minecraft world and test marks only. All four computers hold the same shared network secret, so a compromised or malicious registered computer can impersonate another device. Rednet computer IDs are not cryptographic identities. Key generation entropy depends on the CC:Tweaked environment and is not hardware-certified. Lua software and the game environment are not suitable for real-world banking or high-value secrets.
+This is experimental software for a trusted private Minecraft world and test marks only. Every terminal currently stores the same network secret. Therefore a compromised terminal can derive other devices' directional keys and impersonate them; Rednet computer IDs are not cryptographic identities. Key-generation entropy depends on the CC:Tweaked environment and is not hardware-certified. Lua software in a Minecraft world is not suitable for real-world banking or high-value secrets.
