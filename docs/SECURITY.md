@@ -6,5 +6,13 @@
 - Every banker operation is rejected unless the registered banker computer presents a current session token.
 - ATM balance, history and transfers require an active card and customer PIN.
 - Shop payments require a card read from the shop terminal's disk drive and customer PIN. The merchant destination is fixed in central settings for the registered shop computer. Payment requires cashier-entered description/amount and explicit customer confirmation.
+- Transaction request IDs are stored with ledger entries to reject repeated mutation requests after a committed transaction.
+- Optional per-transaction and per-UTC-day transfer/payment limits are enforced by the central server.
+- Closed accounts cannot be reopened through the normal account-unblock operation. Pending cards cannot be activated unless the linked account is active. Account closure requires all linked cards to be blocked.
 
-Limitations: shared network secret across devices, copyable floppy card IDs, weak six-digit PIN entropy, no independent trusted PIN keypad, no device certificates, and no encrypted database or backups. A terminal with the shared key can impersonate another registered computer. The software cannot defend against a malicious world operator or a player with filesystem access. Use only in a trusted private test world and never store real value.
+Limitations: shared network secret across devices, copyable floppy card IDs, weak six-digit PIN entropy, no independent trusted PIN keypad, no device certificates, no encrypted database or backups, and no cryptographic separation between terminal identities. A terminal with the shared key can impersonate another registered computer. The software cannot defend against a malicious world operator or a player with filesystem access. Use only in a trusted private test world and never store real value.
+
+
+Daily limits use UTC calendar days and count outgoing customer transfers or shop payments. Configure `limits.daily_transfer` and `limits.daily_payment` in `settings.local.lua`; zero or omission disables the corresponding limit. The current controls are per-account aggregate limits, not per-card or per-customer identity limits.
+
+Idempotency protection is transaction-ledger based: once a mutation has committed with a request ID, a repeat using that same sender/request ID is rejected. This does not provide a retry receipt or replace end-to-end reconciliation. Keep backups and inspect transaction history if a terminal reports an uncertain result.
