@@ -66,11 +66,60 @@ local function cardAccount(sender,m)
  local good,err=verifyPin(a,m.pin); if not good then return nil,err end
  return a
 end
+
+local bankerSessions={}
+local bankerSessionCounter=0
+local bankerPinPath="data/banker.pin"
+local function makeBankerHash(pin,salt)
+ local v=blake3.digestKeyed(PIN_MASTER,"NOVA-BANKER|"..salt..":"..pin,32)
+ for i=1,512 do v=blake3.digestKeyed(PIN_MASTER,v..salt..":"..i,32) end
+ return v
+end
+local function bankerAuth(sender,m)
+ local x=bankerSessions[sender]
+ return roleOf(sender)=="banker" and x~=nil and type(m.session)=="string" and x.token==m.session and x.expires>=os.epoch("utc")
+end
+
 local function handle(sender,m)
  if type(m)~="table" or type(m.type)~="string" then return end
  local role=roleOf(sender); if not role then reply(sender,m,{ok=false,error="This computer is not registered in NOVA settings."}); return end
+
+ if m.type=="BANKER_PIN_STATUS" then
+  if role~="banker" then reply(sender,m,{ok=false,error="Banker workstation only."}); return end
+  reply(sender,m,{ok=true,configured=fs.exists(bankerPinPath)}); return
+ end
+ if m.type=="BANKER_PIN_SETUP" then
+  if role~="banker" or fs.exists(bankerPinPath) then reply(sender,m,{ok=false,error="Banker PIN is already configured or device is not authorized."}); return end
+  if not validPin(m.pin) then reply(sender,m,{ok=false,error="Banker PIN must be exactly 6 digits."}); return end
+  local salt=blake3.digestKeyed(PIN_MASTER,"banker-salt:"..os.epoch("utc"),16)
+  local h=fs.open(bankerPinPath,"w"); if not h then reply(sender,m,{ok=false,error="Cannot save banker PIN."}); return end
+  h.write(textutils.serialize({salt=salt,hash=makeBankerHash(m.pin,salt)})); h.close()
+  reply(sender,m,{ok=true}); return
+ end
+ if m.type=="BANKER_LOGIN" then
+  if role~="banker" then reply(sender,m,{ok=false,error="Banker workstation only."}); return end
+  local locked=bankerSessions["lock_"..sender] or 0
+  if locked>os.epoch("utc") then reply(sender,m,{ok=false,error="Banker login locked for five minutes."}); return end
+  if not fs.exists(bankerPinPath) then reply(sender,m,{ok=false,error="Set a banker PIN first."}); return end
+  local h=fs.open(bankerPinPath,"r"); local raw=h.readAll(); h.close()
+  local good,data=pcall(textutils.unserialize,raw)
+  if not good or type(data)~="table" or type(data.salt)~="string" or type(data.hash)~="string" then reply(sender,m,{ok=false,error="Banker PIN data is invalid."}); return end
+  local candidate=validPin(m.pin) and makeBankerHash(m.pin,data.salt) or string.rep("\\0",32)
+  local diff=0; for i=1,32 do if candidate:byte(i)~=data.hash:byte(i) then diff=diff+1 end end
+  if diff~=0 then
+   local n=(bankerSessions["fail_"..sender] or 0)+1; bankerSessions["fail_"..sender]=n
+   if n>=3 then bankerSessions["lock_"..sender]=os.epoch("utc")+300000; bankerSessions["fail_"..sender]=0 end
+   reply(sender,m,{ok=false,error="Incorrect banker PIN."}); return
+  end
+  bankerSessions["fail_"..sender]=0; bankerSessionCounter=bankerSessionCounter+1
+  local token=blake3.digestKeyed(PIN_MASTER,"banker-session:"..sender..":"..os.epoch("utc")..":"..bankerSessionCounter,32)
+  bankerSessions[sender]={token=token,expires=os.epoch("utc")+600000}
+  reply(sender,m,{ok=true,session=token}); return
+ end
+
  if m.type=="PING" then reply(sender,m,{ok=true,bank=config.bank_name or "NOVA Bank",server_id=os.getComputerID(),status="ONLINE",version="0.5.0"}); return end
  if m.type=="CREATE_ACCOUNT" then
+  if not bankerAuth(sender,m) then reply(sender,m,{ok=false,error="Banker login required."}); return end
   if role~="banker" then reply(sender,m,{ok=false,error="Only the banker workstation can create accounts."}); return end
   if not validName(m.owner) then reply(sender,m,{ok=false,error="Use 1-32 letters, numbers, spaces, underscores, or hyphens."}); return end
   if not validPin(m.pin) then reply(sender,m,{ok=false,error="A 6-digit initial PIN is required."}); return end
@@ -80,6 +129,7 @@ local function handle(sender,m)
   reply(sender,m,{ok=true,account=id,owner=m.owner,balance=0,transaction=tx}); return
  end
  if m.type=="ISSUE_CARD" then
+  if not bankerAuth(sender,m) then reply(sender,m,{ok=false,error="Banker login required."}); return end
   if role~="banker" then reply(sender,m,{ok=false,error="Only the banker workstation can issue cards."}); return end
   local id=tostring(m.account or ""); if not db.accounts[id] then reply(sender,m,{ok=false,error="NOVA ID not found."}); return end
   local cardId="NC-"..tostring(os.getComputerID()).."-"..tostring(db.next_card); db.next_card=db.next_card+1
@@ -89,6 +139,7 @@ local function handle(sender,m)
   reply(sender,m,{ok=true,card_id=cardId,account=id}); return
  end
  if m.type=="SET_PIN" then
+  if not bankerAuth(sender,m) then reply(sender,m,{ok=false,error="Banker login required."}); return end
   if role~="banker" then reply(sender,m,{ok=false,error="Only banker can reset PINs."}); return end
   local a=db.accounts[tostring(m.account or "")]; if not a then reply(sender,m,{ok=false,error="NOVA ID not found."}); return end
   local oldSalt,oldHash,oldFailures,oldLock=a.pin_salt,a.pin_hash,a.pin_failures,a.pin_locked_until
@@ -102,6 +153,7 @@ local function handle(sender,m)
   reply(sender,m,{ok=true,card_id=card.id,account=card.account,pin_required=true,pin_enabled=true}); return
  end
  if m.type=="BALANCE" or m.type=="HISTORY" then
+  if not bankerAuth(sender,m) then reply(sender,m,{ok=false,error="Banker login required."}); return end
   if role~="banker" then reply(sender,m,{ok=false,error="ATM and shop account access is locked until encrypted PIN authentication is implemented."}); return end
   local id=tostring(m.account or ""); local a=db.accounts[id]; if not a then reply(sender,m,{ok=false,error="NOVA ID not found."}); return end
   if m.type=="BALANCE" then reply(sender,m,{ok=true,account=id,owner=a.owner,balance=a.balance,status=a.status})
@@ -109,6 +161,7 @@ local function handle(sender,m)
   return
  end
  if m.type=="CREDIT" or m.type=="DEBIT" then
+  if not bankerAuth(sender,m) then reply(sender,m,{ok=false,error="Banker login required."}); return end
   if role~="banker" then reply(sender,m,{ok=false,error="Only the banker workstation can adjust balances."}); return end
   local id=tostring(m.account or ""); local a=db.accounts[id]; local amount=tonumber(m.amount)
   if not a then reply(sender,m,{ok=false,error="NOVA ID not found."}); return end
@@ -125,7 +178,7 @@ local function handle(sender,m)
   local a,err=cardAccount(sender,m); if not a then reply(sender,m,{ok=false,error=err}); return end
   if m.type=="CUSTOMER_BALANCE" then reply(sender,m,{ok=true,account=a.id,owner=a.owner,balance=a.balance}); return end
   if m.type=="CUSTOMER_HISTORY" then local items={}; for i=math.max(1,#db.transactions-49),#db.transactions do local t=db.transactions[i]; if t.account==a.id then items[#items+1]=t end end; reply(sender,m,{ok=true,items=items}); return end
-  local targetId=m.type=="PAY" and tostring(m.merchant or "") or tostring(m.target or "")
+  local targetId=m.type=="PAY" and tostring((settings.computers[tostring(sender)] or {}).merchant_account or "") or tostring(m.target or "")
   local target=db.accounts[targetId]; local amount=tonumber(m.amount)
   if not target or target.status~="ACTIVE" or target.id==a.id then reply(sender,m,{ok=false,error="Invalid destination account."}); return end
   if not amount or amount<1 or amount>1000000000 or amount%1~=0 then reply(sender,m,{ok=false,error="Amount must be a whole number."}); return end
