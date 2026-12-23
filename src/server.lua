@@ -104,7 +104,7 @@ local function handle(sender,m)
   local h=fs.open(bankerPinPath,"r"); local raw=h.readAll(); h.close()
   local good,data=pcall(textutils.unserialize,raw)
   if not good or type(data)~="table" or type(data.salt)~="string" or type(data.hash)~="string" then reply(sender,m,{ok=false,error="Banker PIN data is invalid."}); return end
-  local candidate=validPin(m.pin) and makeBankerHash(m.pin,data.salt) or string.rep("\\0",32)
+  local candidate=validPin(m.pin) and makeBankerHash(m.pin,data.salt) or string.rep("\0",32)
   local diff=0; for i=1,32 do if candidate:byte(i)~=data.hash:byte(i) then diff=diff+1 end end
   if diff~=0 then
    local n=(bankerSessions["fail_"..sender] or 0)+1; bankerSessions["fail_"..sender]=n
