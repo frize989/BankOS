@@ -1,6 +1,20 @@
-package.path = "/?.lua;/?/init.lua;" .. package.path
-local blake3 = require("ccryptolib.blake3")
-local aead = require("ccryptolib.aead")
+local loaded = {}
+local function modulePath(name)
+ if name == "cc.expect" then return "/rom/modules/main/cc/expect.lua" end
+ return "/" .. name:gsub("%.", "/") .. ".lua"
+end
+local function loadModule(name)
+ if loaded[name] ~= nil then return loaded[name] end
+ local path = modulePath(name)
+ if not fs.exists(path) then error("NOVA module file missing: " .. path, 2) end
+ local result = dofile(path)
+ if result == nil then result = true end
+ loaded[name] = result
+ return result
+end
+_G.require = loadModule
+local blake3 = loadModule("ccryptolib.blake3")
+local aead = loadModule("ccryptolib.aead")
 local M = {}
 local function ensureDir()
  if not fs.exists("data") then fs.makeDir("data") end
@@ -54,9 +68,10 @@ function M.new(localId)
  end
  local api={}
  function api.seal(peer,payload)
-  local count=readCounter(counterPath("tx",peer))+1
+  local path=counterPath("tx",peer)
+  local count=readCounter(path)+1
   if count>9007199254740991 then error("Crypto counter exhausted.") end
-  writeCounter(counterPath("tx",peer),count)
+  writeCounter(path,count)
   local key=directionKey(localId,peer)
   local cipher,tag=aead.encrypt(key,nonceFor(key,count),textutils.serialize(payload),aad(localId,peer,count))
   return {nova_secure=1,from=localId,to=peer,counter=count,ciphertext=cipher,tag=tag}
