@@ -37,6 +37,35 @@ local function record(kind,account,amount,note)
  db.transactions[#db.transactions+1]={id=id,kind=kind,account=account,amount=amount,note=note or "",timestamp=os.epoch("utc")}; return id
 end
 local function validName(n) return type(n)=="string" and #n>=1 and #n<=32 and n:match("^[%w _%-]+$")~=nil end
+local blake3=dofile("/ccryptolib/blake3.lua")
+local kh=fs.open("data/network.key","r"); if not kh then printError("Network key missing."); return end
+local PIN_MASTER=kh.readAll(); kh.close()
+local function validPin(p) return type(p)=="string" and p:match("^%d%d%d%d%d%d$")~=nil end
+local function pinHash(pin,salt)
+ local v=blake3.digestKeyed(PIN_MASTER,salt..":"..pin,32)
+ for i=1,2048 do v=blake3.digestKeyed(PIN_MASTER,v..salt..":"..i,32) end
+ return v
+end
+local function setPin(a,pin)
+ if not validPin(pin) then return false,"PIN must be exactly 6 digits." end
+ a.pin_salt=blake3.digestKeyed(PIN_MASTER,a.id..":"..os.epoch("utc")..":"..db.next_transaction,16)
+ a.pin_hash=pinHash(pin,a.pin_salt); a.pin_failures=0; a.pin_locked_until=0
+ return true
+end
+local function verifyPin(a,pin)
+ if not a.pin_hash then return false,"PIN is not set. Contact the banker." end
+ local now=os.epoch("utc"); if (a.pin_locked_until or 0)>now then return false,"PIN locked for five minutes." end
+ local candidate=validPin(pin) and pinHash(pin,a.pin_salt) or string.rep("\0",32)
+ local diff=0; for i=1,32 do if candidate:byte(i)~=a.pin_hash:byte(i) then diff=diff+1 end end
+ if diff~=0 then a.pin_failures=(a.pin_failures or 0)+1; if a.pin_failures>=3 then a.pin_failures=0; a.pin_locked_until=now+300000 end; saveDatabase(); return false,"Incorrect PIN." end
+ a.pin_failures=0; a.pin_locked_until=0; return true
+end
+local function cardAccount(sender,m)
+ local c=db.cards[tostring(m.card_id or "")]; if not c or c.status~="ACTIVE" then return nil,"Active card required." end
+ local a=db.accounts[tostring(c.account)]; if not a or a.status~="ACTIVE" then return nil,"Account unavailable." end
+ local good,err=verifyPin(a,m.pin); if not good then return nil,err end
+ return a
+end
 local function handle(sender,m)
  if type(m)~="table" or type(m.type)~="string" then return end
  local role=roleOf(sender); if not role then reply(sender,m,{ok=false,error="This computer is not registered in NOVA settings."}); return end
@@ -44,7 +73,8 @@ local function handle(sender,m)
  if m.type=="CREATE_ACCOUNT" then
   if role~="banker" then reply(sender,m,{ok=false,error="Only the banker workstation can create accounts."}); return end
   if not validName(m.owner) then reply(sender,m,{ok=false,error="Use 1-32 letters, numbers, spaces, underscores, or hyphens."}); return end
-  local id=tostring(db.next_account); db.next_account=db.next_account+1; db.accounts[id]={id=id,owner=m.owner,balance=0,status="ACTIVE",created=os.epoch("utc")}
+  if not validPin(m.pin) then reply(sender,m,{ok=false,error="A 6-digit initial PIN is required."}); return end
+  local id=tostring(db.next_account); db.next_account=db.next_account+1; db.accounts[id]={id=id,owner=m.owner,balance=0,status="ACTIVE",created=os.epoch("utc")}; setPin(db.accounts[id],m.pin)
   local tx=record("ACCOUNT_OPENED",id,0,"Account created"); local saved,e=saveDatabase()
   if not saved then db.accounts[id]=nil; table.remove(db.transactions); db.next_transaction=db.next_transaction-1; reply(sender,m,{ok=false,error="Database save failed: "..e}); return end
   reply(sender,m,{ok=true,account=id,owner=m.owner,balance=0,transaction=tx}); return
@@ -57,6 +87,13 @@ local function handle(sender,m)
   local tx=record("CARD_ISSUED",id,0,cardId); local saved,e=saveDatabase()
   if not saved then db.cards[cardId]=nil; table.remove(db.transactions); db.next_transaction=db.next_transaction-1; reply(sender,m,{ok=false,error="Database save failed: "..e}); return end
   reply(sender,m,{ok=true,card_id=cardId,account=id}); return
+ end
+ if m.type=="SET_PIN" then
+  if role~="banker" then reply(sender,m,{ok=false,error="Only banker can reset PINs."}); return end
+  local a=db.accounts[tostring(m.account or "")]; if not a then reply(sender,m,{ok=false,error="NOVA ID not found."}); return end
+  local good,err=setPin(a,m.pin); if not good then reply(sender,m,{ok=false,error=err}); return end
+  record("PIN_RESET",a.id,0,"Banker PIN reset"); local saved,e=saveDatabase(); if not saved then reply(sender,m,{ok=false,error=e}); return end
+  reply(sender,m,{ok=true}); return
  end
  if m.type=="CARD_CHECK" then
   if role~="atm" then reply(sender,m,{ok=false,error="Only an ATM can check a bank card."}); return end
@@ -81,7 +118,23 @@ local function handle(sender,m)
   if not saved then a.balance=old; table.remove(db.transactions); db.next_transaction=db.next_transaction-1; reply(sender,m,{ok=false,error="Database save failed: "..e}); return end
   reply(sender,m,{ok=true,balance=a.balance,transaction=tx}); return
  end
- if m.type=="TRANSFER" or m.type=="PAY" then reply(sender,m,{ok=false,error="Transfers and payments are disabled pending tested customer PIN authentication."}); return end
+ if m.type=="CUSTOMER_BALANCE" or m.type=="CUSTOMER_HISTORY" or m.type=="TRANSFER" or m.type=="PAY" then
+  local expectedRole=m.type=="PAY" and "shop" or "atm"
+  if role~=expectedRole then reply(sender,m,{ok=false,error="This terminal is not authorized."}); return end
+  local a,err=cardAccount(sender,m); if not a then reply(sender,m,{ok=false,error=err}); return end
+  if m.type=="CUSTOMER_BALANCE" then reply(sender,m,{ok=true,account=a.id,owner=a.owner,balance=a.balance}); return end
+  if m.type=="CUSTOMER_HISTORY" then local items={}; for i=math.max(1,#db.transactions-49),#db.transactions do local t=db.transactions[i]; if t.account==a.id then items[#items+1]=t end end; reply(sender,m,{ok=true,items=items}); return end
+  local targetId=m.type=="PAY" and tostring(m.merchant or "") or tostring(m.target or "")
+  local target=db.accounts[targetId]; local amount=tonumber(m.amount)
+  if not target or target.status~="ACTIVE" or target.id==a.id then reply(sender,m,{ok=false,error="Invalid destination account."}); return end
+  if not amount or amount<1 or amount>1000000000 or amount%1~=0 then reply(sender,m,{ok=false,error="Amount must be a whole number."}); return end
+  if a.balance<amount then reply(sender,m,{ok=false,error="Insufficient funds."}); return end
+  local oldA,oldB=a.balance,target.balance; a.balance=a.balance-amount; target.balance=target.balance+amount
+  local kind=m.type=="PAY" and "PAYMENT" or "TRANSFER"
+  local tx=record(kind.."_OUT",a.id,amount,"To NOVA ID "..target.id); record(kind.."_IN",target.id,amount,"From NOVA ID "..a.id)
+  local saved,e=saveDatabase(); if not saved then a.balance=oldA; target.balance=oldB; db.transactions[#db.transactions]=nil; db.transactions[#db.transactions]=nil; db.next_transaction=db.next_transaction-2; reply(sender,m,{ok=false,error="Database save failed: "..tostring(e)}); return end
+  reply(sender,m,{ok=true,balance=a.balance,transaction=tx}); return
+ end
  reply(sender,m,{ok=false,error="Unknown banking request."})
 end
 print("NOVA BANK CENTRAL SERVER"); print("Server computer ID: "..os.getComputerID()); print("Database: "..DB_PATH)
