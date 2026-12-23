@@ -1,7 +1,7 @@
 local BASE = "https://raw.githubusercontent.com/frize989/BankOS/main/"
 local files = {
   "install.lua", "updater.lua", "startup.lua", "nova.lua", "settings.lua", "settings.local.example.lua",
-  "src/server.lua", "src/client.lua", "config/config.example.lua", "lib/common.lua",
+  "src/server.lua", "src/client.lua", "config/config.example.lua", "lib/common.lua", "lib/vault.lua",
   "ccryptolib/aead.lua", "ccryptolib/chacha20.lua", "ccryptolib/poly1305.lua",
   "ccryptolib/internal/packing.lua", "ccryptolib/internal/util.lua",
   "ccryptolib/random.lua", "ccryptolib/blake3.lua", "ccryptolib/config.lua",
