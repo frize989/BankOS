@@ -5,7 +5,7 @@ local files = {
   "ccryptolib/aead.lua", "ccryptolib/chacha20.lua", "ccryptolib/poly1305.lua",
   "ccryptolib/internal/packing.lua", "ccryptolib/internal/util.lua",
   "ccryptolib/random.lua", "ccryptolib/blake3.lua", "ccryptolib/config.lua",
-  "ccryptolib/internal/hw.lua", "crypto_setup.lua", "lib/secure.lua"
+  "ccryptolib/internal/hw.lua", "crypto_setup.lua", "lib/secure.lua", "crypto_test.lua"
 }
 if not http then printError("HTTP is disabled. Enable HTTP in CC:Tweaked settings."); return false end
 local staged = {}
