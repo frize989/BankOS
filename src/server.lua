@@ -29,7 +29,7 @@ local function saveDatabase()
  return true
 end
 local function roleOf(id) local d=settings.computers and settings.computers[tostring(id)]; return type(d)=="table" and d.role or nil end
-local secureOk,secure=pcall(function() return dofile("lib/secure.lua").new(os.getComputerID()) end)
+local secureOk,secure=pcall(function() return dofile("/lib/secure.lua").new(os.getComputerID()) end)
 if not secureOk then printError("Secure transport initialization failed: "..tostring(secure)); return end
 local function reply(sender,m,p) p.request_id=m.request_id; rednet.send(sender,secure.seal(sender,p),PROTOCOL) end
 local function record(kind,account,amount,note)
