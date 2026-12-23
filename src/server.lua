@@ -9,6 +9,7 @@ local settingsOk,settings=pcall(dofile,"settings.lua"); if not settingsOk or typ
 if fs.exists("settings.local.lua") then
  local localOk,localSettings=pcall(dofile,"settings.local.lua")
  if not localOk or type(localSettings)~="table" then printError("Local settings are invalid."); return end
+ if type(localSettings.limits)=="table" then settings.limits=localSettings.limits end
  if type(localSettings.computers)=="table" then
   for id,overrides in pairs(localSettings.computers) do
    if type(overrides)=="table" then settings.computers=settings.computers or {}; settings.computers[tostring(id)]=settings.computers[tostring(id)] or {}; for key,value in pairs(overrides) do settings.computers[tostring(id)][key]=value end end
@@ -43,9 +44,10 @@ local function roleOf(id) local d=settings.computers and settings.computers[tost
 local secureOk,secure=pcall(function() return dofile("/lib/secure.lua").new(os.getComputerID()) end)
 if not secureOk then printError("Secure transport initialization failed: "..tostring(secure)); return end
 local function reply(sender,m,p) p.request_id=m.request_id; rednet.send(sender,secure.seal(sender,p),PROTOCOL) end
+local currentActor=nil
 local function record(kind,account,amount,note)
  local id="NOVA-"..db.next_transaction; db.next_transaction=db.next_transaction+1
- db.transactions[#db.transactions+1]={id=id,kind=kind,account=account,amount=amount,note=note or "",timestamp=os.epoch("utc")}; return id
+ db.transactions[#db.transactions+1]={id=id,kind=kind,account=account,amount=amount,note=note or "",timestamp=os.epoch("utc"),actor=currentActor}; return id
 end
 local function validName(n) return type(n)=="string" and #n>=1 and #n<=32 and n:match("^[%w _%-]+$")~=nil end
 local blake3=dofile("/ccryptolib/blake3.lua")
@@ -92,6 +94,7 @@ local function bankerAuth(sender,m)
 end
 
 local function handle(sender,m)
+ currentActor=sender
  if type(m)~="table" or type(m.type)~="string" then return end
  local role=roleOf(sender); if not role then reply(sender,m,{ok=false,error="This computer is not registered in NOVA settings."}); return end
 
@@ -204,6 +207,28 @@ local function handle(sender,m)
   reply(sender,m,{ok=true}); return
  end
  if m.type=="CARD_CHECK" then reply(sender,m,{ok=false,error="Use a PIN-authenticated customer operation instead."}); return end
+ if m.type=="AUDIT_LOG" then
+  if not bankerAuth(sender,m) or role~="banker" then reply(sender,m,{ok=false,error="Banker login required."}); return end
+  local items={}; for i=math.max(1,#db.transactions-49),#db.transactions do items[#items+1]=db.transactions[i] end
+  reply(sender,m,{ok=true,items=items}); return
+ end
+ if m.type=="REFUND_PAYMENT" then
+  if not bankerAuth(sender,m) or role~="banker" then reply(sender,m,{ok=false,error="Banker login required."}); return end
+  local original=nil
+  for _,tx in ipairs(db.transactions) do if tx.id==tostring(m.transaction or "") and tx.kind=="PAYMENT_OUT" then original=tx; break end end
+  if not original then reply(sender,m,{ok=false,error="Original payment not found."}); return end
+  for _,tx in ipairs(db.transactions) do if tx.kind=="PAYMENT_REFUND_OUT" and tx.note=="Refund for "..original.id then reply(sender,m,{ok=false,error="This payment has already been refunded."}); return end end
+  local customer=db.accounts[original.account]; local merchant=nil
+  for _,tx in ipairs(db.transactions) do if tx.kind=="PAYMENT_IN" and tx.note=="From NOVA ID "..original.account and tx.amount==original.amount and tx.timestamp==original.timestamp then merchant=db.accounts[tx.account]; break end end
+  if not customer or not merchant or merchant.balance<original.amount then reply(sender,m,{ok=false,error="Merchant funds are unavailable for this refund."}); return end
+  local oldCustomer,oldMerchant=customer.balance,merchant.balance
+  merchant.balance=merchant.balance-original.amount; customer.balance=customer.balance+original.amount
+  local refundId=record("PAYMENT_REFUND_OUT",merchant.id,original.amount,"Refund for "..original.id)
+  record("PAYMENT_REFUND_IN",customer.id,original.amount,"Refund for "..original.id)
+  local saved,e=saveDatabase()
+  if not saved then merchant.balance=oldMerchant; customer.balance=oldCustomer; db.transactions[#db.transactions]=nil; db.transactions[#db.transactions]=nil; db.next_transaction=db.next_transaction-2; reply(sender,m,{ok=false,error="Refund save failed: "..tostring(e)}); return end
+  reply(sender,m,{ok=true,transaction=refundId}); return
+ end
  if m.type=="BALANCE" or m.type=="HISTORY" then
   if not bankerAuth(sender,m) then reply(sender,m,{ok=false,error="Banker login required."}); return end
   if role~="banker" then reply(sender,m,{ok=false,error="Only the banker workstation can access this operation."}); return end
