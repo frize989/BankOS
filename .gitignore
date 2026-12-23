@@ -1,0 +1,8 @@
+# Local configuration and private data
+config/local.lua
+data/
+backups/
+*.log
+*.tmp
+*.key
+*.secret
