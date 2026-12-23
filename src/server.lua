@@ -19,10 +19,16 @@ end
 if not fs.exists(DATA_DIR) then fs.makeDir(DATA_DIR) end
 if not fs.exists(BACKUP_DIR) then fs.makeDir(BACKUP_DIR) end
 local function newDatabase() return {schema=1,next_account=100001,next_transaction=1,next_card=1,accounts={},transactions={},cards={}} end
+local vaultOk,vault=pcall(dofile,"/lib/vault.lua")
+if not vaultOk then printError("Database encryption module unavailable: "..tostring(vault)); return end
 local function readDatabase(path)
  if not fs.exists(path) then return nil end
  local h=fs.open(path,"r"); if not h then return nil end
- local raw=h.readAll(); h.close(); local good,data=pcall(textutils.unserialize,raw)
+ local raw=h.readAll(); h.close()
+ local plain,why=vault.decrypt(raw)
+ if not plain and why=="legacy" then plain=raw end
+ if not plain then printError("Database decryption failed for "..path..": "..tostring(why)); return nil end
+ local good,data=pcall(textutils.unserialize,plain)
  if good and type(data)=="table" and data.schema==1 and type(data.accounts)=="table" and type(data.transactions)=="table" then
   data.cards=type(data.cards)=="table" and data.cards or {}; data.next_card=tonumber(data.next_card) or 1
   return data
@@ -32,13 +38,26 @@ end
 local db=readDatabase(DB_PATH)
 if not db then if fs.exists(DB_PATH) then db=readDatabase(BACKUP_PATH); if not db then printError("Database and backup are invalid. Server stopped to protect data."); return end; print("WARNING: Restored database from backup.") else db=newDatabase() end end
 local function saveDatabase()
+ local encryptedOk,encrypted=pcall(vault.encrypt,textutils.serialize(db))
+ if not encryptedOk then return false,"Database encryption failed: "..tostring(encrypted) end
  local h=fs.open(TEMP_PATH,"w"); if not h then return false,"Cannot write temporary database." end
- local good,err=pcall(h.write,textutils.serialize(db)); h.close(); if not good then return false,tostring(err) end
+ local good,err=pcall(h.write,encrypted); h.close(); if not good then return false,tostring(err) end
  if fs.exists(BACKUP_PATH) then fs.delete(BACKUP_PATH) end
  if fs.exists(DB_PATH) then local moved,e=pcall(fs.move,DB_PATH,BACKUP_PATH); if not moved then return false,tostring(e) end end
  local moved,e=pcall(fs.move,TEMP_PATH,DB_PATH)
  if not moved then if fs.exists(BACKUP_PATH) and not fs.exists(DB_PATH) then pcall(fs.move,BACKUP_PATH,DB_PATH) end; return false,tostring(e) end
  return true
+end
+local primaryIsLegacy=false
+if fs.exists(DB_PATH) then
+ local h=fs.open(DB_PATH,"r"); local raw=h.readAll(); h.close()
+ local decoded,why=vault.decrypt(raw)
+ primaryIsLegacy=(not decoded and why=="legacy")
+end
+if primaryIsLegacy then
+ local saved,err=saveDatabase()
+ if not saved then printError("Legacy database migration failed: "..tostring(err)); return end
+ print("Database migrated to authenticated encryption.")
 end
 local function roleOf(id) local d=settings.computers and settings.computers[tostring(id)]; return type(d)=="table" and d.role or nil end
 local secureOk,secure=pcall(function() return dofile("/lib/secure.lua").new(os.getComputerID()) end)
