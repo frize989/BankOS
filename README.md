@@ -1,31 +1,37 @@
 # NOVA Bank
 
-Experimental in-game banking for Minecraft 1.21.1 NeoForge and CC:Tweaked. All banking activity stays inside the Minecraft world.
+In-game banking for Minecraft 1.21.1 NeoForge and CC:Tweaked.
 
 ## Devices
-- 251: Central server and persistent database
+- 251: Central server
 - 250: Banker workstation
-- 252: NOVA Pay shop terminal
+- 252: NOVA Pay merchant terminal
 - 253: ATM
 
-## Features
-- Persistent account database at `data/bank.db` with backup.
-- Banker account creation, mark credit/debit, balance and transaction history.
-- Six-digit customer PIN enrollment at account creation and banker PIN reset.
-- PIN verification on the central server. Three consecutive failures lock the account for five minutes.
-- Floppy card issuance and server-side card validation.
-- ATM balance, history and account-to-account transfers using card ID plus PIN.
-- Shop payments using customer card ID plus PIN, merchant NOVA ID and amount.
-- ChaCha20-Poly1305 authenticated encryption for Rednet requests and responses.
-- BLAKE3 directional key derivation and persistent anti-replay counters.
+## Setup
+1. On computer 252, set `merchant_account` in `settings.lua` to the merchant's NOVA ID. Do not leave the placeholder.
+2. Keep the same network key and live secure counter files on all devices.
+3. Run `nova update` on all devices and reboot.
 
-## Operating instructions
-1. Keep the shared network key on all four trusted computers.
-2. Keep `data/network.key` and `data/secure_live_*.dat` private and backed up securely.
-3. Do not delete or roll back live counter files while reusing the same key.
-4. Create customer accounts at the banker and issue each customer a floppy card.
-5. The customer uses the card and six-digit PIN at the ATM for balance, history and transfers.
-6. At a shop terminal, enter the card ID, PIN, merchant NOVA ID and amount to charge the account.
+## Banker access
+The first launch on computer 250 asks the operator to create a six-digit banker PIN. Subsequent launches require this PIN. A successful login grants a ten-minute server-side session. Three failed attempts lock banker login for five minutes. Banker actions are rejected by the server without a valid session. The banker PIN verifier is stored locally on the central server, keyed by the network secret.
 
-## Security limits
-This is a test-world implementation, not real-world banking software. Six-digit PINs have limited entropy; rate limiting is enforced per account but a compromised device can still expose secrets. All terminals share one network secret, so a compromised terminal can impersonate another. The shop payment flow relies on an operator entering the customer's card ID and PIN at the shop terminal. There is no independent merchant identity certificate, no customer-facing trusted keypad, no card cryptographic challenge-response, and no external physical cash/item settlement. Test with disposable accounts and marks only.
+## Customer accounts and cards
+Create customer accounts at the banker; set a six-digit customer PIN during account creation. Issue a NOVA floppy card using a blank disk. Existing accounts can have their PIN reset from banker menu option 7.
+
+## ATM
+Insert the customer's floppy card and choose balance, history, or transfer. Enter the customer PIN when prompted. Transfers move marks between NOVA IDs and are recorded in the ledger.
+
+## NOVA Pay terminal
+Set the merchant NOVA ID in computer 252's `settings.lua`. At checkout:
+1. Insert the customer's NOVA floppy card into the shop terminal's disk drive.
+2. Choose New customer payment.
+3. Enter the item/order description and amount.
+4. The terminal shows a review screen.
+5. The customer enters their PIN and confirms payment.
+6. The server verifies the card and PIN, debits the customer, credits the configured merchant account, and records the payment.
+
+The customer card ID is read directly from the floppy; staff no longer type it. The merchant account is configured on the server and is not supplied by the cashier during each transaction.
+
+## Security limitations
+This is an experimental Minecraft-world system, not real-world banking. All terminals share one network secret; a compromised device can impersonate another. Six-digit PINs have limited entropy. The shop terminal's keyboard is not a trusted customer keypad, so customers should enter their PIN themselves and shield it. Card files can be copied. Counter files must never be deleted or rolled back while reusing the same key. Database backups are not encrypted. Use disposable test accounts and marks only.

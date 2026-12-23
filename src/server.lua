@@ -132,7 +132,7 @@ local function handle(sender,m)
   if a.balance<amount then reply(sender,m,{ok=false,error="Insufficient funds."}); return end
   local oldA,oldB=a.balance,target.balance; a.balance=a.balance-amount; target.balance=target.balance+amount
   local kind=m.type=="PAY" and "PAYMENT" or "TRANSFER"
-  local tx=record(kind.."_OUT",a.id,amount,"To NOVA ID "..target.id); record(kind.."_IN",target.id,amount,"From NOVA ID "..a.id)
+  local tx=record(kind.."_OUT",a.id,amount,m.type=="PAY" and ("Shop purchase: "..tostring(m.description or "Purchase")) or ("To NOVA ID "..target.id)); record(kind.."_IN",target.id,amount,"From NOVA ID "..a.id)
   local saved,e=saveDatabase(); if not saved then a.balance=oldA; target.balance=oldB; db.transactions[#db.transactions]=nil; db.transactions[#db.transactions]=nil; db.next_transaction=db.next_transaction-2; reply(sender,m,{ok=false,error="Database save failed: "..tostring(e)}); return end
   reply(sender,m,{ok=true,balance=a.balance,transaction=tx}); return
  end

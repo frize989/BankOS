@@ -1,18 +1,10 @@
-# Security Status
+# Security
 
-NOVA uses ChaCha20-Poly1305 for authenticated Rednet message encryption and BLAKE3-derived directional keys. Persistent counters reject replayed messages. The local crypto self-test is not a physical network integration test.
+- Rednet messages use ChaCha20-Poly1305 authenticated encryption and persistent anti-replay counters.
+- Customer PINs are stored as keyed BLAKE3-derived verifiers; three failures lock the account for five minutes.
+- Banker login uses a separate six-digit PIN, a keyed verifier on the central server, a ten-minute server-side session, and a five-minute lock after three failed attempts.
+- Every banker operation is rejected unless the registered banker computer presents a current session token.
+- ATM balance, history and transfers require an active card and customer PIN.
+- Shop payments require a card read from the shop terminal's disk drive and customer PIN. The merchant destination is fixed in central settings for the registered shop computer. Payment requires cashier-entered description/amount and explicit customer confirmation.
 
-Customer PINs are six decimal digits. The central server stores a keyed BLAKE3-derived verifier, not plaintext PINs. Three failed attempts lock the account for five minutes. PIN verification is performed by the central server over the encrypted Rednet transport.
-
-Transfers and shop payments are recorded as paired ledger entries and persisted in the central database. ATM operations require an active card ID and PIN. Shop payments require a card ID, PIN, merchant NOVA ID, and amount.
-
-Important limitations:
-- All four computers share the same network secret. A compromised terminal can impersonate other terminals.
-- Six-digit PINs are weak against a compromised terminal or malicious server.
-- Shop terminal PIN entry is not a trusted customer keypad.
-- Card files contain a copyable card identifier and have no cryptographic challenge-response.
-- Counter files must never be rolled back or deleted while retaining the same network key.
-- Database files and backups are not encrypted.
-- No external audit, hardware security, or real-world banking compliance is provided.
-
-Use only disposable test accounts and marks in a trusted private Minecraft world.
+Limitations: shared network secret across devices, copyable floppy card IDs, weak six-digit PIN entropy, no independent trusted PIN keypad, no device certificates, and no encrypted database. Use only in a trusted private test world.
