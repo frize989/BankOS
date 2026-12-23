@@ -19,7 +19,7 @@ local request={type="NOVA_SELF_TEST",from=localId,to=peerId,marker="request"}
 local sealed,packet=pcall(a.seal,peerId,request)
 if not sealed then return fail("Request encryption failed: "..tostring(packet)) end
 local tampered=copy(packet)
-tampered.tag=string.char(string.byte(tampered.tag,1)~1)..tampered.tag:sub(2)
+tampered.tag=string.char((string.byte(tampered.tag,1)+1)%256)..tampered.tag:sub(2)
 local altered,alterReason=b.open(localId,tampered)
 if altered~=nil then return fail("Tampered request was accepted.") end
 local decoded,decodeError=b.open(localId,packet)
