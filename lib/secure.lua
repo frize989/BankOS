@@ -47,8 +47,12 @@ local function u64(n)
  for i=1,8 do local b=n%256; out[i]=string.char(b); n=math.floor(n/256) end
  return table.concat(out)
 end
-function M.new(localId)
+function M.new(localId, counterNamespace)
  ensureDir()
+ counterNamespace = counterNamespace or "live"
+ if type(counterNamespace) ~= "string" or not counterNamespace:match("^[%w_%-]+$") then
+  error("Invalid counter namespace.")
+ end
  local keyPath="data/network.key"
  if not fs.exists(keyPath) then error("Network key is missing. Run crypto_setup install.") end
  local h=fs.open(keyPath,"r"); local master=h.readAll(); h.close()
@@ -58,7 +62,7 @@ function M.new(localId)
   return blake3.deriveKey(context)(master,32)
  end
  local function counterPath(kind,peer)
-  return "data/secure_"..kind.."_"..tostring(peer)..".dat"
+  return "data/secure_"..counterNamespace.."_"..kind.."_"..tostring(peer)..".dat"
  end
  local function aad(fromId,toId,count)
   return "NOVA-REDNET-V1|"..tostring(fromId).."|"..tostring(toId).."|"..tostring(count)

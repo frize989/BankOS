@@ -6,9 +6,9 @@ local ok,module=pcall(dofile,"/lib/secure.lua")
 if not ok then return fail("Cannot load secure transport: "..tostring(module)) end
 local localId=os.getComputerID()
 local peerId=localId==251 and 250 or 251
-local okA,a=pcall(module.new,localId)
+local okA,a=pcall(module.new,localId,"selftest")
 if not okA then return fail("Local transport initialization failed: "..tostring(a)) end
-local okB,b=pcall(module.new,peerId)
+local okB,b=pcall(module.new,peerId,"selftest")
 if not okB then return fail("Peer simulation initialization failed: "..tostring(b)) end
 local function copy(t)
  local out={}
