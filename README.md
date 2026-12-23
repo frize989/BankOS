@@ -23,4 +23,4 @@ Attach a CC:Tweaked disk drive to the Banker (250) and ATM (253). Use a blank wr
 Restart the server first, then terminals. Each computer downloads the latest files and settings during startup. Or run `nova update`.
 
 ## Security status
-PIN authentication and cryptographic protection are not implemented. Card recognition is not authentication; ATM account access is deliberately blocked after card detection. Transfers and shop payments remain disabled. Use only a trusted test world and test marks.
+PIN authentication and encrypted Rednet transport are not implemented. Card recognition is not authentication; ATM account access is blocked by both the ATM menu and server-side authorization. Legacy ATM account queries are disabled. Transfers and shop payments remain disabled. Use only a trusted test world and test marks.
