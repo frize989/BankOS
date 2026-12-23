@@ -166,6 +166,8 @@ local function handle(sender,m)
   if not bankerAuth(sender,m) or role~="banker" then reply(sender,m,{ok=false,error="Banker login required."}); return end
   local card=db.cards[tostring(m.card_id or "")]
   if not card or card.status~="PENDING" then reply(sender,m,{ok=false,error="Pending card not found."}); return end
+  local linkedAccount=db.accounts[card.account]
+  if not linkedAccount or linkedAccount.status~="ACTIVE" then reply(sender,m,{ok=false,error="The linked account is not active."}); return end
   card.status="ACTIVE"
   record("CARD_ACTIVATED",card.account,0,card.id)
   local saved,e=saveDatabase()
@@ -186,6 +188,7 @@ local function handle(sender,m)
   local card=db.cards[tostring(m.card_id or "")]
   if not card then reply(sender,m,{ok=false,error="Card not found."}); return end
   if card.status=="PENDING" then reply(sender,m,{ok=false,error="Pending cards cannot be managed."}); return end
+  if m.type=="CARD_UNBLOCK" then local linked=db.accounts[card.account]; if not linked or linked.status~="ACTIVE" then reply(sender,m,{ok=false,error="Cannot activate a card for an inactive account."}); return end end
   local previous=card.status; card.status=m.type=="CARD_BLOCK" and "BLOCKED" or "ACTIVE"
   record(m.type,card.account,0,card.id)
   local saved,e=saveDatabase()
@@ -198,8 +201,9 @@ local function handle(sender,m)
   if not a then reply(sender,m,{ok=false,error="NOVA ID not found."}); return end
   if m.type=="ACCOUNT_CLOSE" and a.balance~=0 then reply(sender,m,{ok=false,error="Account can only be closed with a zero balance."}); return end
   if m.type=="ACCOUNT_CLOSE" then
-   for _,card in pairs(db.cards) do if card.account==a.id and card.status=="ACTIVE" then reply(sender,m,{ok=false,error="Block all active cards before closing this account."}); return end end
+   for _,card in pairs(db.cards) do if card.account==a.id and card.status~="BLOCKED" then reply(sender,m,{ok=false,error="Block or resolve every card before closing this account."}); return end end
   end
+  if m.type=="ACCOUNT_UNBLOCK" and a.status=="CLOSED" then reply(sender,m,{ok=false,error="Closed accounts cannot be reopened."}); return end
   local previous=a.status
   a.status=m.type=="ACCOUNT_BLOCK" and "BLOCKED" or (m.type=="ACCOUNT_UNBLOCK" and "ACTIVE" or "CLOSED")
   record(m.type,a.id,0,"Account status changed by banker")
@@ -253,6 +257,7 @@ local function handle(sender,m)
   if role~="banker" then reply(sender,m,{ok=false,error="Only the banker workstation can adjust balances."}); return end
   local id=tostring(m.account or ""); local a=db.accounts[id]; local amount=tonumber(m.amount)
   if not a then reply(sender,m,{ok=false,error="NOVA ID not found."}); return end
+  if a.status~="ACTIVE" then reply(sender,m,{ok=false,error="Account is not active."}); return end
   if not amount or amount<1 or amount>1000000000 or amount%1~=0 then reply(sender,m,{ok=false,error="Amount must be a whole number."}); return end
   if m.type=="DEBIT" and a.balance<amount then reply(sender,m,{ok=false,error="Insufficient funds."}); return end
   local old=a.balance; if m.type=="CREDIT" then a.balance=a.balance+amount else a.balance=a.balance-amount end
