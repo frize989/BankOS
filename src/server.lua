@@ -84,6 +84,25 @@ end
 local bankerSessions={}
 local bankerSessionCounter=0
 local bankerPinPath="data/banker.pin"
+local bankerLoginStatePath="data/banker.login"
+local function loadBankerLoginState()
+ if not fs.exists(bankerLoginStatePath) then return {} end
+ local h=fs.open(bankerLoginStatePath,"r"); if not h then return {} end
+ local raw=h.readAll(); h.close()
+ local ok,data=pcall(textutils.unserialize,raw)
+ if not ok or type(data)~="table" then return {} end
+ return data
+end
+local function saveBankerLoginState(state)
+ local temp=bankerLoginStatePath..".tmp"
+ local h=fs.open(temp,"w"); if not h then return false end
+ h.write(textutils.serialize(state)); h.close()
+ if fs.exists(bankerLoginStatePath) then fs.delete(bankerLoginStatePath) end
+ local ok=pcall(fs.move,temp,bankerLoginStatePath)
+ if not ok and fs.exists(temp) then fs.delete(temp) end
+ return ok
+end
+local bankerLoginState=loadBankerLoginState()
 local function makeBankerHash(pin,salt)
  local v=blake3.digestKeyed(PIN_MASTER,"NOVA-BANKER|"..salt..":"..pin,32)
  for i=1,512 do v=blake3.digestKeyed(PIN_MASTER,v..salt..":"..i,32) end
@@ -122,8 +141,10 @@ local function handle(sender,m)
  end
  if m.type=="BANKER_LOGIN" then
   if role~="banker" then reply(sender,m,{ok=false,error="Banker workstation only."}); return end
-  local locked=bankerSessions["lock_"..sender] or 0
+  local loginState=bankerLoginState[tostring(sender)] or {failures=0,locked_until=0}
+  local locked=tonumber(loginState.locked_until) or 0
   if locked>os.epoch("utc") then reply(sender,m,{ok=false,error="Banker login locked for five minutes."}); return end
+  if locked>0 then loginState.locked_until=0; loginState.failures=0; bankerLoginState[tostring(sender)]=loginState; saveBankerLoginState(bankerLoginState) end
   if not fs.exists(bankerPinPath) then reply(sender,m,{ok=false,error="Set a banker PIN first."}); return end
   local h=fs.open(bankerPinPath,"r"); local raw=h.readAll(); h.close()
   local good,data=pcall(textutils.unserialize,raw)
