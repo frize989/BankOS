@@ -6,26 +6,37 @@
 - HTTP enabled in CC:Tweaked.
 
 ## One-time installation
-Run on every bank computer:
+Run on each computer:
 
 ~~~lua
 wget https://raw.githubusercontent.com/frize989/BankOS/main/install.lua install.lua
 install
 ~~~
 
-## Central configuration
-Roles are stored in GitHub file `settings.lua`:
-- 251: server
-- 250: banker
-- 252: shop
-- 253: atm
+## Central device assignments
+- 251: Central Server
+- 250: Banker
+- 252: Shop
+- 253: ATM
 
-No local configuration editing is required. Each computer looks up its role using its own computer ID.
+Each computer downloads its role from GitHub `settings.lua` using its computer ID.
 
-## Automatic operation
-On every restart, startup checks GitHub, updates programs and settings, then launches the assigned role. Start the server before client terminals. If GitHub is unavailable, the computer uses its last installed files and settings.
+## Update and launch
+Restart the server computer first, then restart the other computers. Startup checks GitHub, downloads the current programs and settings, then launches the assigned role.
 
-Run `nova update` to update immediately.
+Manual update:
 
-## Current limitations
-This release only tests network connectivity. Banking operations, accounts, payment processing, floppy cards, PINs, and cryptographic protection are not implemented.
+~~~lua
+nova update
+~~~
+
+## First core test
+1. On computer 250, create a customer account.
+2. Credit a small test amount.
+3. On computer 253, check the account balance and history.
+4. Restart computer 251 and check the balance again.
+
+The database is stored only on the central server in `data/bank.db`. Use the server console command `backup` to write `data/bank.db.bak`.
+
+## Important security notice
+This release has no customer PIN authentication or cryptographic protection. Customer-authorized transfers and shop payments are disabled. Use only test marks on a trusted private network.
