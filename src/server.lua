@@ -57,6 +57,9 @@ end
 if primaryIsLegacy then
  local saved,err=saveDatabase()
  if not saved then printError("Legacy database migration failed: "..tostring(err)); return end
+ if fs.exists(BACKUP_PATH) then fs.delete(BACKUP_PATH) end
+ local backupOk,backupErr=pcall(fs.copy,DB_PATH,BACKUP_PATH)
+ if not backupOk then printError("Encrypted database saved, but encrypted backup creation failed: "..tostring(backupErr)); return end
  print("Database migrated to authenticated encryption.")
 end
 local function roleOf(id) local d=settings.computers and settings.computers[tostring(id)]; return type(d)=="table" and d.role or nil end
