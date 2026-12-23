@@ -16,8 +16,8 @@ for k,v in pairs(envelope) do tampered[k]=v end
 tampered.tag=string.char((string.byte(tampered.tag,1)~1))..tampered.tag:sub(2)
 local rejected,reason=secure.open(id,tampered)
 if rejected~=nil then return fail("Tampered message was accepted.") end
-local opened,decoded=secure.open(id,envelope)
-if not opened or type(decoded)~="table" or decoded.marker~=payload.marker or decoded.computer~=id then
+local decoded,openError=secure.open(id,envelope)
+if type(decoded)~="table" or decoded.marker~=payload.marker or decoded.computer~=id then
  return fail("Valid message did not decrypt correctly.")
 end
 local replay,why=secure.open(id,envelope)

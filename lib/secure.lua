@@ -55,7 +55,7 @@ function M.new(localId)
  if #master~=32 then error("Network key must be exactly 32 bytes.") end
  local function directionKey(fromId,toId)
   local context="NOVA Bank Rednet ChaCha20-Poly1305 v1|"..tostring(fromId)..":"..tostring(toId)
-  return blake3.digestKeyed(master,context,32)
+  return blake3.deriveKey(context)(master,32)
  end
  local function counterPath(kind,peer)
   return "data/secure_"..kind.."_"..tostring(peer)..".dat"
@@ -64,7 +64,7 @@ function M.new(localId)
   return "NOVA-REDNET-V1|"..tostring(fromId).."|"..tostring(toId).."|"..tostring(count)
  end
  local function nonceFor(key,count)
-  return blake3.digestKeyed(key,"NOVA-NONCE",4)..u64(count)
+  return blake3.digest(key.."|NOVA-NONCE",4)..u64(count)
  end
  local api={}
  function api.seal(peer,payload)
