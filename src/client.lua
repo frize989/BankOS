@@ -54,21 +54,43 @@ local function readCard()
  local r=ask({type="CARD_CHECK",card_id=cardId})
  if r then print("Card recognized: "..r.card_id); print("Linked NOVA ID: "..r.account); print("Encrypted PIN authentication is not enabled yet."); print("Account access remains blocked for safety.") end
 end
+local function pinInput() write("6-digit customer PIN: "); return read("*") end
+local function cardIdInput()
+ local side,mount=getDrive(); if not side or not disk.isPresent(side) or not disk.hasData(side) then printError("Insert bank card floppy."); return nil end
+ local h=fs.open(mount.."/nova_card.txt","r"); if not h then printError("Invalid bank card."); return nil end
+ local magic=h.readLine(); local id=h.readLine(); h.close(); if magic~="NOVA_BANK_CARD_V1" then printError("Invalid bank card."); return nil end; return id
+end
+local function customerAction(kind)
+ local card=cardIdInput(); if not card then return end; local pin=pinInput()
+ if kind=="CUSTOMER_BALANCE" then local r=ask({type=kind,card_id=card,pin=pin}); if r then print("Balance: "..r.balance.." marks") end
+ elseif kind=="CUSTOMER_HISTORY" then local r=ask({type=kind,card_id=card,pin=pin}); if r then for _,t in ipairs(r.items) do print(t.id.." | "..t.kind.." | "..t.amount) end end
+ elseif kind=="TRANSFER" then write("Destination NOVA ID: "); local target=read(); write("Amount: "); local amount=tonumber(read()); if amount then local r=ask({type=kind,card_id=card,pin=pin,target=target,amount=amount}); if r then print("Transfer complete: "..r.transaction) end end end
+end
 local function bankerMenu()
  while true do
-  print(""); print("NOVA BANKER WORKSTATION"); print("1. Open customer account"); print("2. Credit marks"); print("3. Debit marks"); print("4. Check account balance"); print("5. View transaction history"); print("6. Issue bank card"); print("0. Exit"); write("> "); local c=read()
-  if c=="1" then write("Customer name: "); local r=ask({type="CREATE_ACCOUNT",owner=read()}); if r then print("Account created. NOVA ID: "..r.account); print("Customer: "..r.owner) end
+  print(""); print("NOVA BANKER WORKSTATION"); print("1. Open customer account"); print("2. Credit marks"); print("3. Debit marks"); print("4. Check account balance"); print("5. View transaction history"); print("6. Issue bank card"); print("7. Set / reset customer PIN"); print("0. Exit"); write("> "); local c=read()
+  if c=="1" then write("Customer name: "); local owner=read(); local pin=pinInput(); local r=ask({type="CREATE_ACCOUNT",owner=owner,pin=pin}); if r then print("Account created. NOVA ID: "..r.account); print("Customer: "..r.owner) end
   elseif c=="2" or c=="3" then local id=accountInput(); write("Amount in marks: "); local amount=tonumber(read()); if amount then local r=ask({type=c=="2" and "CREDIT" or "DEBIT",account=id,amount=amount}); if r then print("New balance: "..r.balance.." marks"); print("Transaction: "..r.transaction) end else printError("Invalid amount.") end
-  elseif c=="4" then balance() elseif c=="5" then history() elseif c=="6" then issueCard() elseif c=="0" then return else print("Unknown option.") end
+  elseif c=="4" then balance() elseif c=="5" then history() elseif c=="6" then issueCard() elseif c=="7" then local id=accountInput(); local pin=pinInput(); local r=ask({type="SET_PIN",account=id,pin=pin}); if r then print("PIN updated.") end elseif c=="0" then return else print("Unknown option.") end
  end
 end
 local function atmMenu()
  while true do
-  print(""); print("NOVA ATM"); print("1. Insert bank card / Check card"); print("0. Exit"); write("> "); local c=read()
-  if c=="1" then readCard() elseif c=="0" then return else print("Unknown option.") end
+  print(""); print("NOVA ATM"); print("1. Balance"); print("2. History"); print("3. Transfer"); print("0. Exit"); write("> "); local c=read()
+  if c=="0" then return elseif c=="1" then customerAction("CUSTOMER_BALANCE") elseif c=="2" then customerAction("CUSTOMER_HISTORY") elseif c=="3" then customerAction("TRANSFER") else print("Unknown option.") end
  end
 end
-local function shopMenu() print("NOVA PAY SHOP TERMINAL"); print("Payments are disabled pending customer PIN authentication."); print("0. Exit"); read() end
+local function shopMenu()
+ print("NOVA PAY SHOP TERMINAL")
+ while true do
+  print("1. Charge customer"); print("0. Exit"); write("> "); local c=read()
+  if c=="0" then return elseif c=="1" then
+   write("Customer card ID: "); local card=read(); local pin=pinInput()
+   write("Merchant NOVA ID: "); local merchant=read(); write("Amount: "); local amount=tonumber(read())
+   if amount then local r=ask({type="PAY",card_id=card,pin=pin,merchant=merchant,amount=amount}); if r then print("Payment accepted: "..r.transaction) end else printError("Invalid amount.") end
+  else print("Unknown option.") end
+ end
+end
 print("NOVA BANK / "..string.upper(role)); print("Computer ID: "..os.getComputerID()); print("Central server ID: "..serverId)
 local ping=ask({type="PING"}); if not ping then return end
 print("Connected to "..tostring(ping.bank).." | Server "..tostring(ping.server_id))
