@@ -10,21 +10,21 @@ All user-facing software text, source comments, and documentation must remain in
 - [ ] Verify on the user's Minecraft world
 
 ## Phase 2 - Core banking
-- [ ] Persistent account database
+- [x] Persistent account database
 - [ ] Customer identity and account creation
-- [ ] Transaction ledger
+- [x] Transaction ledger
 - [ ] Balance inquiry and transfers
-- [ ] Backup and restore
+- [x] Backup and restore
 
 ## Phase 3 - Banking terminals
-- [ ] Banker permissions and account management
-- [ ] ATM interface
-- [ ] NOVA Pay shop payments
+- [x] Banker permissions and account management
+- [x] ATM interface
+- [x] NOVA Pay shop payments
 - [ ] Transaction receipts and audit log
 
 ## Phase 4 - Cards and security
-- [ ] Floppy-based bank cards
-- [ ] PIN verification
+- [x] Floppy-based bank cards
+- [x] PIN verification
 - [ ] Cryptographic authentication and protected storage, using a reviewed compatible implementation
 - [ ] Recovery and key rotation procedures
 

@@ -9,7 +9,7 @@ In-game banking for Minecraft 1.21.1 NeoForge and CC:Tweaked.
 - 253: ATM
 
 ## Setup
-1. On computer 252, set `merchant_account` in `settings.lua` to the merchant's NOVA ID. Do not leave the placeholder.
+1. On computer 251, edit `settings.local.lua` and set `computers["252"].merchant_account` to the merchant NOVA ID. Updates preserve this file.
 2. Keep the same network key and live secure counter files on all devices.
 3. Run `nova update` on all devices and reboot.
 
@@ -17,7 +17,7 @@ In-game banking for Minecraft 1.21.1 NeoForge and CC:Tweaked.
 The first launch on computer 250 asks the operator to create a six-digit banker PIN. Subsequent launches require this PIN. A successful login grants a ten-minute server-side session. Three failed attempts lock banker login for five minutes. Banker actions are rejected by the server without a valid session. The banker PIN verifier is stored locally on the central server, keyed by the network secret.
 
 ## Customer accounts and cards
-Create customer accounts at the banker; set a six-digit customer PIN during account creation. Issue a NOVA floppy card using a blank disk. Existing accounts can have their PIN reset from banker menu option 7.
+Create customer accounts at the banker; set a six-digit customer PIN during account creation. Issue a NOVA floppy card using a blank disk. The server keeps a new card pending until the banker workstation writes the card file and confirms activation. Existing accounts can have their PIN reset from banker menu option 7.
 
 ## ATM
 Insert the customer's floppy card and choose balance, history, or transfer. Enter the customer PIN when prompted. Transfers move marks between NOVA IDs and are recorded in the ledger.
@@ -34,4 +34,4 @@ Set the merchant NOVA ID in computer 252's `settings.lua`. At checkout:
 The customer card ID is read directly from the floppy; staff no longer type it. The merchant account is configured on the server and is not supplied by the cashier during each transaction.
 
 ## Security limitations
-This is an experimental Minecraft-world system, not real-world banking. All terminals share one network secret; a compromised device can impersonate another. Six-digit PINs have limited entropy. The shop terminal's keyboard is not a trusted customer keypad, so customers should enter their PIN themselves and shield it. Card files can be copied. Counter files must never be deleted or rolled back while reusing the same key. Database backups are not encrypted. Use disposable test accounts and marks only.
+This is an experimental Minecraft-world system, not real-world banking. All terminals share one network secret; a compromised device can impersonate another. Six-digit PINs have limited entropy. The shop terminal's keyboard is not a trusted customer keypad, so customers should enter their PIN themselves and shield it. Card files can be copied. Counter files must never be deleted or rolled back while reusing the same key. Database backups are not encrypted. Use disposable test accounts and marks only. Manual timestamped backups are stored in `data/backups/`; use `restore bank-<timestamp>.db` from the server console and type `RESTORE` to confirm.

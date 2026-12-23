@@ -3,8 +3,19 @@ local ok,config=pcall(common.loadConfig); if not ok then printError(config); ret
 if config.role~="server" then printError("This computer is not assigned the server role."); return end
 if not pcall(common.openModem) then printError("No modem found. Attach a modem."); return end
 local DATA_DIR,DB_PATH,BACKUP_PATH,TEMP_PATH="data","data/bank.db","data/bank.db.bak","data/bank.db.tmp"
+local BACKUP_DIR="data/backups"
+if not fs.exists(BACKUP_DIR) then fs.makeDir(BACKUP_DIR) end
 local PROTOCOL=config.protocol or common.PROTOCOL
 local settingsOk,settings=pcall(dofile,"settings.lua"); if not settingsOk or type(settings)~="table" then printError("Cannot load central device settings."); return end
+if fs.exists("settings.local.lua") then
+ local localOk,localSettings=pcall(dofile,"settings.local.lua")
+ if not localOk or type(localSettings)~="table" then printError("Local settings are invalid."); return end
+ if type(localSettings.computers)=="table" then
+  for id,overrides in pairs(localSettings.computers) do
+   if type(overrides)=="table" then settings.computers=settings.computers or {}; settings.computers[tostring(id)]=settings.computers[tostring(id)] or {}; for key,value in pairs(overrides) do settings.computers[tostring(id)][key]=value end end
+  end
+ end
+end
 if not fs.exists(DATA_DIR) then fs.makeDir(DATA_DIR) end
 local function newDatabase() return {schema=1,next_account=100001,next_transaction=1,next_card=1,accounts={},transactions={},cards={}} end
 local function readDatabase(path)
@@ -133,10 +144,19 @@ local function handle(sender,m)
   if role~="banker" then reply(sender,m,{ok=false,error="Only the banker workstation can issue cards."}); return end
   local id=tostring(m.account or ""); if not db.accounts[id] then reply(sender,m,{ok=false,error="NOVA ID not found."}); return end
   local cardId="NC-"..tostring(os.getComputerID()).."-"..tostring(db.next_card); db.next_card=db.next_card+1
-  db.cards[cardId]={id=cardId,account=id,status="ACTIVE",created=os.epoch("utc")}
+  db.cards[cardId]={id=cardId,account=id,status="PENDING",created=os.epoch("utc")}
   local tx=record("CARD_ISSUED",id,0,cardId); local saved,e=saveDatabase()
   if not saved then db.cards[cardId]=nil; table.remove(db.transactions); db.next_transaction=db.next_transaction-1; reply(sender,m,{ok=false,error="Database save failed: "..e}); return end
   reply(sender,m,{ok=true,card_id=cardId,account=id}); return
+ end
+ if m.type=="CARD_ACTIVATE" then
+  if not bankerAuth(sender,m) or role~="banker" then reply(sender,m,{ok=false,error="Banker login required."}); return end
+  local card=db.cards[tostring(m.card_id or "")]
+  if not card or card.status~="PENDING" then reply(sender,m,{ok=false,error="Pending card not found."}); return end
+  card.status="ACTIVE"
+  local saved,e=saveDatabase()
+  if not saved then card.status="PENDING"; reply(sender,m,{ok=false,error="Could not activate card: "..tostring(e)}); return end
+  reply(sender,m,{ok=true}); return
  end
  if m.type=="SET_PIN" then
   if not bankerAuth(sender,m) then reply(sender,m,{ok=false,error="Banker login required."}); return end
@@ -147,14 +167,10 @@ local function handle(sender,m)
   record("PIN_RESET",a.id,0,"Banker PIN reset"); local saved,e=saveDatabase(); if not saved then a.pin_salt,a.pin_hash,a.pin_failures,a.pin_locked_until=oldSalt,oldHash,oldFailures,oldLock; table.remove(db.transactions); db.next_transaction=db.next_transaction-1; reply(sender,m,{ok=false,error=e}); return end
   reply(sender,m,{ok=true}); return
  end
- if m.type=="CARD_CHECK" then
-  if role~="atm" then reply(sender,m,{ok=false,error="Only an ATM can check a bank card."}); return end
-  local card=db.cards[tostring(m.card_id or "")]; if not card or card.status~="ACTIVE" then reply(sender,m,{ok=false,error="Card is not registered or has been disabled."}); return end
-  reply(sender,m,{ok=true,card_id=card.id,account=card.account,pin_required=true,pin_enabled=true}); return
- end
+ if m.type=="CARD_CHECK" then reply(sender,m,{ok=false,error="Use a PIN-authenticated customer operation instead."}); return end
  if m.type=="BALANCE" or m.type=="HISTORY" then
   if not bankerAuth(sender,m) then reply(sender,m,{ok=false,error="Banker login required."}); return end
-  if role~="banker" then reply(sender,m,{ok=false,error="ATM and shop account access is locked until encrypted PIN authentication is implemented."}); return end
+  if role~="banker" then reply(sender,m,{ok=false,error="Only the banker workstation can access this operation."}); return end
   local id=tostring(m.account or ""); local a=db.accounts[id]; if not a then reply(sender,m,{ok=false,error="NOVA ID not found."}); return end
   if m.type=="BALANCE" then reply(sender,m,{ok=true,account=id,owner=a.owner,balance=a.balance,status=a.status})
   else local items={}; for i=math.max(1,#db.transactions-19),#db.transactions do local tx=db.transactions[i]; if tx.account==id then items[#items+1]=tx end end; reply(sender,m,{ok=true,items=items}) end
@@ -179,6 +195,8 @@ local function handle(sender,m)
   if m.type=="CUSTOMER_BALANCE" then reply(sender,m,{ok=true,account=a.id,owner=a.owner,balance=a.balance}); return end
   if m.type=="CUSTOMER_HISTORY" then local items={}; for i=math.max(1,#db.transactions-49),#db.transactions do local t=db.transactions[i]; if t.account==a.id then items[#items+1]=t end end; reply(sender,m,{ok=true,items=items}); return end
   local targetId=m.type=="PAY" and tostring((settings.computers[tostring(sender)] or {}).merchant_account or "") or tostring(m.target or "")
+  if m.type=="PAY" and (type(m.description)~="string" or #m.description<1 or #m.description>80) then reply(sender,m,{ok=false,error="Payment description must be 1-80 characters."}); return end
+  if m.type=="PAY" and (targetId=="" or targetId=="SET_MERCHANT_NOVA_ID") then reply(sender,m,{ok=false,error="Merchant NOVA ID is not configured in settings.local.lua."}); return end
   local target=db.accounts[targetId]; local amount=tonumber(m.amount)
   if not target or target.status~="ACTIVE" or target.id==a.id then reply(sender,m,{ok=false,error="Invalid destination account."}); return end
   if not amount or amount<1 or amount>1000000000 or amount%1~=0 then reply(sender,m,{ok=false,error="Amount must be a whole number."}); return end
@@ -192,7 +210,7 @@ local function handle(sender,m)
  reply(sender,m,{ok=false,error="Unknown banking request."})
 end
 print("NOVA BANK CENTRAL SERVER"); print("Server computer ID: "..os.getComputerID()); print("Database: "..DB_PATH)
-local n=0; for _ in pairs(db.accounts) do n=n+1 end; print("Accounts loaded: "..n); print("Status: ONLINE"); print("Commands: help, status, accounts, backup")
+local n=0; for _ in pairs(db.accounts) do n=n+1 end; print("Accounts loaded: "..n); print("Status: ONLINE"); print("Commands: help, status, accounts, backup, restore <filename>")
 local running=true
 local function networkLoop()
  while running do
@@ -209,10 +227,24 @@ local function consoleLoop()
   write("NOVA SERVER> ")
   local inputOk,c=pcall(read)
   if not inputOk then print("Console input interrupted; server remains online.")
-  elseif c=="help" then print("Commands: help, status, accounts, backup")
+  elseif c=="help" then print("Commands: help, status, accounts, backup, restore <filename>")
  elseif c=="status" then print("Status: ONLINE | Computer ID: "..os.getComputerID())
  elseif c=="accounts" then for id,a in pairs(db.accounts) do print(id.." | "..a.owner.." | "..a.balance.." marks | "..a.status) end
- elseif c=="backup" then local h=fs.open(BACKUP_PATH,"w"); if h then h.write(textutils.serialize(db)); h.close(); print("Backup written to "..BACKUP_PATH) else printError("Backup failed.") end
+ elseif c=="backup" then
+  local name="bank-"..tostring(os.epoch("utc"))..".db"; local h=fs.open(BACKUP_DIR.."/"..name,"w")
+  if h then h.write(textutils.serialize(db)); h.close(); print("Backup created: "..BACKUP_DIR.."/"..name) else printError("Backup failed.") end
+ elseif c and c:match("^restore%s+") then
+  local name=c:match("^restore%s+([%w%-%.]+)$")
+  if not name or not name:match("^bank%-%d+%.db$") then printError("Use: restore bank-<timestamp>.db")
+  else
+   local restored=readDatabase(BACKUP_DIR.."/"..name)
+   if not restored then printError("Backup is missing or invalid.")
+   else
+    write("Type RESTORE to replace the live database: "); local confirm=read()
+    if confirm=="RESTORE" then local previous=db; db=restored; local saved,e=saveDatabase(); if saved then print("Database restored from "..name) else db=previous; printError("Restore failed: "..tostring(e)) end
+    else print("Restore cancelled.") end
+   end
+  end
  else print("Unknown command. Type help.") end
  end
 end

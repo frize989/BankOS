@@ -41,8 +41,10 @@ local function issueCard()
  local r=ask({type="ISSUE_CARD",account=id}); if not r then return end
  local path=mount.."/nova_card.txt"
  if fs.exists(path) then printError("This disk already contains a NOVA card file. Use a blank disk."); return end
- local h=fs.open(path,"w"); if not h then printError("Cannot write to the floppy disk."); return end
+ local h=fs.open(path,"w"); if not h then printError("Cannot write to the floppy disk. The server card remains pending."); return end
  h.write("NOVA_BANK_CARD_V1\n"..r.card_id.."\n"); h.close()
+ local activated=ask({type="CARD_ACTIVATE",card_id=r.card_id})
+ if not activated then fs.delete(path); printError("Card activation failed. The floppy file was removed; contact the banker before retrying."); return end
  disk.setLabel(side,"NOVA-"..r.card_id)
  print("NOVA Bank card issued."); print("Card ID: "..r.card_id); print("Linked NOVA ID: "..r.account)
  print("Keep your six-digit PIN secret. The card alone cannot authorize account access.")

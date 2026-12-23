@@ -19,7 +19,7 @@ install
 - 252: Shop
 - 253: ATM
 
-Each computer downloads its role from GitHub `settings.lua` using its computer ID.
+Each computer downloads its role from GitHub `settings.lua` using its computer ID. The installer creates `settings.local.lua` once; updates never overwrite it. On computer 251, set `computers["252"].merchant_account` to the merchant NOVA ID.
 
 ## Update and launch
 Restart the server computer first, then restart the other computers. Startup checks GitHub, downloads the current programs and settings, then launches the assigned role.
@@ -36,7 +36,7 @@ nova update
 3. On computer 253, check the account balance and history.
 4. Restart computer 251 and check the balance again.
 
-The database is stored only on the central server in `data/bank.db`. Use the server console command `backup` to write `data/bank.db.bak`.
+The database is stored only on the central server in `data/bank.db`. Use the server console command `backup` to create a timestamped backup in `data/backups/`. Restore with `restore bank-<timestamp>.db`, then type `RESTORE` when prompted. The automatic `data/bank.db.bak` remains a one-generation recovery copy.
 
 ## Important security notice
-This release has no customer PIN authentication or cryptographic protection. Customer-authorized transfers and shop payments are disabled. Use only test marks on a trusted private network.
+This is experimental software for a trusted private Minecraft world, not real-world banking. Shared network keys allow a compromised terminal to impersonate another registered device. Floppy card IDs can be copied, six-digit PINs have limited entropy, the shop keyboard is not a trusted PIN pad, and backups are not encrypted. Use test marks only.

@@ -1,6 +1,6 @@
 local BASE = "https://raw.githubusercontent.com/frize989/BankOS/main/"
 local files = {
-  "install.lua", "updater.lua", "startup.lua", "nova.lua", "settings.lua",
+  "install.lua", "updater.lua", "startup.lua", "nova.lua", "settings.lua", "settings.local.example.lua",
   "src/server.lua", "src/client.lua", "config/config.example.lua", "lib/common.lua",
   "ccryptolib/aead.lua", "ccryptolib/chacha20.lua", "ccryptolib/poly1305.lua",
   "ccryptolib/internal/packing.lua", "ccryptolib/internal/util.lua",
@@ -68,5 +68,10 @@ for index, path in ipairs(files) do
   print("Updated " .. path)
 end
 for _, backup in pairs(backups) do if fs.exists(backup) then fs.delete(backup) end end
+if not fs.exists("settings.local.lua") then
+  local ok, err = pcall(fs.copy, "settings.local.example.lua", "settings.local.lua")
+  if not ok then printError("Could not create local settings: " .. tostring(err)); return false end
+  print("Created settings.local.lua. Configure the merchant NOVA ID there.")
+end
 print("NOVA Bank update completed successfully.")
 return true

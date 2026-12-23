@@ -7,4 +7,4 @@
 - ATM balance, history and transfers require an active card and customer PIN.
 - Shop payments require a card read from the shop terminal's disk drive and customer PIN. The merchant destination is fixed in central settings for the registered shop computer. Payment requires cashier-entered description/amount and explicit customer confirmation.
 
-Limitations: shared network secret across devices, copyable floppy card IDs, weak six-digit PIN entropy, no independent trusted PIN keypad, no device certificates, and no encrypted database. Use only in a trusted private test world.
+Limitations: shared network secret across devices, copyable floppy card IDs, weak six-digit PIN entropy, no independent trusted PIN keypad, no device certificates, and no encrypted database or backups. A terminal with the shared key can impersonate another registered computer. The software cannot defend against a malicious world operator or a player with filesystem access. Use only in a trusted private test world and never store real value.

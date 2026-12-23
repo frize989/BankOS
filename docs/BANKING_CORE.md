@@ -10,13 +10,12 @@
 - Server-side role checks based on the computer ID and central `settings.lua`.
 - Whole-number mark amounts and insufficient-funds checks.
 
-## Not enabled yet
-- Customer PIN authentication.
-- Customer-authorized transfers.
-- NOVA Pay payments.
-- Floppy bank cards.
-- Cryptographic protection for database files and network messages.
-- Physical-item reserve verification.
+## Current limitations
+- Floppy card IDs are copyable and are not cryptographic credentials.
+- All terminals share one network secret; a compromised terminal can impersonate another registered device.
+- Six-digit PINs have limited entropy and use a keyed iterative BLAKE3 verifier, not a purpose-built password KDF.
+- Database and backup files are not encrypted.
+- Physical-item reserve verification is not implemented.
 
 Transfers and shop payments are deliberately rejected until customer authentication is implemented and tested. Rednet computer IDs are not cryptographic authentication. Use a trusted private network and test marks only.
 
