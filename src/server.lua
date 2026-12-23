@@ -29,7 +29,9 @@ local function saveDatabase()
  return true
 end
 local function roleOf(id) local d=settings.computers and settings.computers[tostring(id)]; return type(d)=="table" and d.role or nil end
-local function reply(sender,m,p) p.request_id=m.request_id; rednet.send(sender,p,PROTOCOL) end
+local secureOk,secure=pcall(function() return require("lib.secure").new(os.getComputerID()) end)
+if not secureOk then printError("Secure transport initialization failed: "..tostring(secure)); return end
+local function reply(sender,m,p) p.request_id=m.request_id; rednet.send(sender,secure.seal(sender,p),PROTOCOL) end
 local function record(kind,account,amount,note)
  local id="NOVA-"..db.next_transaction; db.next_transaction=db.next_transaction+1
  db.transactions[#db.transactions+1]={id=id,kind=kind,account=account,amount=amount,note=note or "",timestamp=os.epoch("utc")}; return id
@@ -85,7 +87,7 @@ end
 print("NOVA BANK CENTRAL SERVER"); print("Server computer ID: "..os.getComputerID()); print("Database: "..DB_PATH)
 local n=0; for _ in pairs(db.accounts) do n=n+1 end; print("Accounts loaded: "..n); print("Status: ONLINE"); print("Commands: help, status, accounts, backup, stop")
 local running=true
-local function networkLoop() while running do local sender,m=rednet.receive(PROTOCOL); local good,e=pcall(handle,sender,m); if not good then printError("Request error: "..tostring(e)); rednet.send(sender,{ok=false,error="Internal server error."},PROTOCOL) end end end
+local function networkLoop() while running do local sender,packet=rednet.receive(PROTOCOL); local m,why=secure.open(sender,packet); if m then local good,e=pcall(handle,sender,m); if not good then printError("Request error: "..tostring(e)) end else print("Rejected packet from "..tostring(sender)..": "..tostring(why)) end end end
 local function consoleLoop() while running do write("NOVA SERVER> "); local c=read()
  if c=="help" then print("Commands: help, status, accounts, backup, stop")
  elseif c=="status" then print("Status: ONLINE | Computer ID: "..os.getComputerID())

@@ -3,12 +3,20 @@ local ok,config=pcall(common.loadConfig); if not ok then printError(config); ret
 if not pcall(common.openModem) then printError("No modem found. Attach a modem."); return end
 local role=({...})[1] or config.role; if role~=config.role then printError("Role mismatch. Assigned role: "..tostring(config.role)); return end
 local serverId=tonumber(config.server_id) or 0; if serverId<=0 then printError("Central server ID is missing."); return end
-local protocol=config.protocol or common.PROTOCOL; local counter=0
+local protocol=config.protocol or common.PROTOCOL
+local secureOk,secure=pcall(function() return require("lib.secure").new(os.getComputerID()) end)
+if not secureOk then printError("Secure transport initialization failed: "..tostring(secure)); return end
+local counter=0
 local function ask(m)
- counter=counter+1; m.request_id=tostring(os.getComputerID()).."-"..tostring(os.epoch("utc")).."-"..counter; rednet.send(serverId,m,protocol)
+ counter=counter+1; m.request_id=tostring(os.getComputerID()).."-"..tostring(os.epoch("utc")).."-"..counter
+ local ok,packet=pcall(secure.seal,serverId,m); if not ok then printError("Secure request failed: "..tostring(packet)); return nil end
+ rednet.send(serverId,packet,protocol)
  local timer=os.startTimer(6)
  while true do local e,a,b=os.pullEvent()
-  if e=="rednet_message" and a==serverId and type(b)=="table" and b.request_id==m.request_id then if not b.ok then printError(b.error or "Request failed."); return nil end; return b
+  if e=="rednet_message" and a==serverId then
+   local response,why=secure.open(serverId,b)
+   if response and response.request_id==m.request_id then if not response.ok then printError(response.error or "Request failed."); return nil end; return response end
+   if why then print("Rejected server packet: "..tostring(why)) end
   elseif e=="timer" and a==timer then printError("The central server did not respond."); return nil end
  end
 end
