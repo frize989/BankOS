@@ -45,9 +45,10 @@ local secureOk,secure=pcall(function() return dofile("/lib/secure.lua").new(os.g
 if not secureOk then printError("Secure transport initialization failed: "..tostring(secure)); return end
 local function reply(sender,m,p) p.request_id=m.request_id; rednet.send(sender,secure.seal(sender,p),PROTOCOL) end
 local currentActor=nil
+local currentRequestId=nil
 local function record(kind,account,amount,note)
  local id="NOVA-"..db.next_transaction; db.next_transaction=db.next_transaction+1
- db.transactions[#db.transactions+1]={id=id,kind=kind,account=account,amount=amount,note=note or "",timestamp=os.epoch("utc"),actor=currentActor}; return id
+ db.transactions[#db.transactions+1]={id=id,kind=kind,account=account,amount=amount,note=note or "",timestamp=os.epoch("utc"),actor=currentActor,request_id=currentRequestId}; return id
 end
 local function validName(n) return type(n)=="string" and #n>=1 and #n<=32 and n:match("^[%w _%-]+$")~=nil end
 local blake3=dofile("/ccryptolib/blake3.lua")
@@ -95,7 +96,16 @@ end
 
 local function handle(sender,m)
  currentActor=sender
+ currentRequestId=type(m)=="table" and m.request_id or nil
  if type(m)~="table" or type(m.type)~="string" then return end
+ if type(currentRequestId)=="string" then
+  for _,tx in ipairs(db.transactions) do
+   if tx.actor==sender and tx.request_id==currentRequestId then
+    reply(sender,m,{ok=false,error="This request was already processed. Check the transaction history before retrying."})
+    return
+   end
+  end
+ end
  local role=roleOf(sender); if not role then reply(sender,m,{ok=false,error="This computer is not registered in NOVA settings."}); return end
 
  if m.type=="BANKER_PIN_STATUS" then
@@ -157,8 +167,9 @@ local function handle(sender,m)
   local card=db.cards[tostring(m.card_id or "")]
   if not card or card.status~="PENDING" then reply(sender,m,{ok=false,error="Pending card not found."}); return end
   card.status="ACTIVE"
+  record("CARD_ACTIVATED",card.account,0,card.id)
   local saved,e=saveDatabase()
-  if not saved then card.status="PENDING"; reply(sender,m,{ok=false,error="Could not activate card: "..tostring(e)}); return end
+  if not saved then card.status="PENDING"; table.remove(db.transactions); db.next_transaction=db.next_transaction-1; reply(sender,m,{ok=false,error="Could not activate card: "..tostring(e)}); return end
   reply(sender,m,{ok=true}); return
  end
  if m.type=="SET_PIN" then
@@ -264,6 +275,16 @@ local function handle(sender,m)
   local configuredLimit=m.type=="PAY" and tonumber(((settings.computers[tostring(sender)] or {}).payment_limit) or limits.payment) or tonumber(limits.transfer)
   if not amount or amount<1 or amount>1000000000 or amount%1~=0 then reply(sender,m,{ok=false,error="Amount must be a whole number."}); return end
   if configuredLimit and configuredLimit>0 and amount>configuredLimit then reply(sender,m,{ok=false,error="Configured transaction limit exceeded."}); return end
+  local dailyLimit=m.type=="PAY" and tonumber(limits.daily_payment) or tonumber(limits.daily_transfer)
+  if dailyLimit and dailyLimit>0 then
+   local dayStart=math.floor(os.epoch("utc")/86400000)*86400000
+   local spent=0
+   local expectedKind=m.type=="PAY" and "PAYMENT_OUT" or "TRANSFER_OUT"
+   for _,entry in ipairs(db.transactions) do
+    if entry.account==a.id and entry.kind==expectedKind and (tonumber(entry.timestamp) or 0)>=dayStart then spent=spent+(tonumber(entry.amount) or 0) end
+   end
+   if spent+amount>dailyLimit then reply(sender,m,{ok=false,error="Daily transaction limit exceeded. Remaining today: "..math.max(0,dailyLimit-spent).." marks."}); return end
+  end
   if a.balance<amount then reply(sender,m,{ok=false,error="Insufficient funds."}); return end
   local oldA,oldB=a.balance,target.balance; a.balance=a.balance-amount; target.balance=target.balance+amount
   local kind=m.type=="PAY" and "PAYMENT" or "TRANSFER"
