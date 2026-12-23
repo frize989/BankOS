@@ -1,4 +1,4 @@
-local BASE = "https://raw.githubusercontent.com/frize989/BankOS/main/"
+local BASE = "https://raw.githubusercontent.com/frize989/BankOS/eccda604efdac2a7bcb62118e5b943f084b81706/"
 local files = {
   "install.lua", "updater.lua", "startup.lua", "nova.lua", "settings.lua",
   "src/server.lua", "src/client.lua", "config/config.example.lua", "lib/common.lua",
