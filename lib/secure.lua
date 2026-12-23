@@ -5,6 +5,8 @@ local function ensureDir()
  if not fs.exists("data") then fs.makeDir("data") end
 end
 local function readCounter(path)
+ local backup=path..".bak"
+ if not fs.exists(path) and fs.exists(backup) then fs.move(backup,path) end
  if not fs.exists(path) then return 0 end
  local h=fs.open(path,"r"); if not h then error("Cannot read counter file: "..path) end
  local n=tonumber(h.readAll()); h.close()
@@ -13,11 +15,17 @@ local function readCounter(path)
 end
 local function writeCounter(path,n)
  local temp=path..".tmp"
+ local backup=path..".bak"
  local h=fs.open(temp,"w"); if not h then error("Cannot write crypto counter: "..temp) end
  h.write(tostring(n)); h.close()
- if fs.exists(path) then fs.delete(path) end
+ if fs.exists(backup) then fs.delete(backup) end
+ if fs.exists(path) then fs.move(path,backup) end
  local ok,err=pcall(fs.move,temp,path)
- if not ok then error("Cannot commit crypto counter: "..tostring(err)) end
+ if not ok then
+  if fs.exists(backup) and not fs.exists(path) then fs.move(backup,path) end
+  error("Cannot commit crypto counter: "..tostring(err))
+ end
+ if fs.exists(backup) then fs.delete(backup) end
 end
 local function u64(n)
  local out={}
@@ -45,16 +53,12 @@ function M.new(localId)
  end
  local api={}
  function api.seal(peer,payload)
-  local fromId=localId
-  local path=counterPath("tx",peer)
-  local count=readCounter(path)+1
+  local count=readCounter(counterPath("tx",peer))+1
   if count>9007199254740991 then error("Crypto counter exhausted.") end
-  writeCounter(path,count)
-  local key=directionKey(fromId,peer)
-  local nonce=nonceFor(key,count)
-  local plain=textutils.serialize(payload)
-  local cipher,tag=aead.encrypt(key,nonce,plain,aad(fromId,peer,count))
-  return {nova_secure=1,from=fromId,to=peer,counter=count,ciphertext=cipher,tag=tag}
+  writeCounter(counterPath("tx",peer),count)
+  local key=directionKey(localId,peer)
+  local cipher,tag=aead.encrypt(key,nonceFor(key,count),textutils.serialize(payload),aad(localId,peer,count))
+  return {nova_secure=1,from=localId,to=peer,counter=count,ciphertext=cipher,tag=tag}
  end
  function api.open(sender,envelope)
   if type(envelope)~="table" or envelope.nova_secure~=1 then return nil,"Unencrypted packet rejected." end
@@ -62,12 +66,10 @@ function M.new(localId)
   local count=envelope.counter
   if type(count)~="number" or count<1 or count%1~=0 then return nil,"Invalid secure packet counter." end
   local path=counterPath("rx",sender)
-  local last=readCounter(path)
-  if count<=last then return nil,"Replay packet rejected." end
+  if count<=readCounter(path) then return nil,"Replay packet rejected." end
   if type(envelope.ciphertext)~="string" or type(envelope.tag)~="string" then return nil,"Malformed secure packet." end
   local key=directionKey(sender,localId)
-  local nonce=nonceFor(key,count)
-  local plain=aead.decrypt(key,nonce,envelope.tag,envelope.ciphertext,aad(sender,localId,count))
+  local plain=aead.decrypt(key,nonceFor(key,count),envelope.tag,envelope.ciphertext,aad(sender,localId,count))
   if not plain then return nil,"Secure packet authentication failed." end
   local ok,payload=pcall(textutils.unserialize,plain)
   if not ok or type(payload)~="table" then return nil,"Invalid secure payload." end
