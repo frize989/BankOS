@@ -4,38 +4,33 @@ NOVA Bank is an in-game banking system project for Minecraft 1.21.1 with NeoForg
 
 **Language policy:** All source-code messages, terminal menus, comments, and documentation in this repository must be written in English.
 
-## Current release: Foundation 0.1.0
+## Current release: Foundation 0.2.0
 
 This release provides:
 - A CC:Tweaked installer.
-- A central server program.
-- ATM, banker, and shop terminal launch commands.
+- Automatic update checks on computer startup.
+- Automatic launch of the configured server, ATM, banker, or shop role.
+- A manual update command: `nova update`.
+- A central server program and terminal launch commands.
 - A Rednet connection test.
-- English installation, device-layout, roadmap, and security documentation.
+- English documentation.
+
+The updater downloads the latest files from the repository's `main` branch. It preserves `config/local.lua` and does not replace local settings. If GitHub cannot be reached, the computer continues with its currently installed files.
 
 This is not yet a functioning bank. Account creation, balances, transfers, card floppies, payments, PINs, and cryptographic security are not implemented in this release.
 
-## Quick installation
-
-On each CC:Tweaked computer:
+## Install on each computer
 
 ~~~lua
 wget https://raw.githubusercontent.com/frize989/BankOS/main/install.lua install.lua
 install
 ~~~
 
-Read [docs/INSTALL.md](docs/INSTALL.md) before starting the server and terminals.
+Configure `config/local.lua` on each computer. Set `role` to `server`, `atm`, `banker`, or `shop`. On client computers, set `server_id` to the central server computer ID.
 
-## Project structure
+Restarting a computer runs the updater and then starts its configured role. Run `nova update` to update immediately without rebooting.
 
-- install.lua - downloads the program files
-- nova.lua - command launcher
-- startup.lua - safe startup notice
-- src/server.lua - central server and Rednet test responder
-- src/client.lua - ATM, banker, and shop connection test screens
-- lib/common.lua - shared configuration and modem helpers
-- config/config.example.lua - example configuration
-- docs/ - English project documentation
+See [docs/INSTALL.md](docs/INSTALL.md) and [docs/DEVICE_LAYOUT.md](docs/DEVICE_LAYOUT.md).
 
 ## Safety
 
