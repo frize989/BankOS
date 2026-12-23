@@ -44,4 +44,7 @@ All user-facing software text, source comments, and documentation must remain in
 - [x] Local payment receipts
 - [x] Configurable per-transaction transfer and payment limits
 - [ ] Runtime verification on CC:Tweaked; Lua changes have not yet been tested in the Minecraft world
-- [ ] Daily aggregate limits, per-employee permissions, encrypted database/backups, per-device keys, key rotation, physical item custody, and multi-branch settlement remain future work
+- [x] Per-account daily transfer and payment limits
+- [x] Ledger-based duplicate mutation request rejection
+- [x] Account lifecycle guards for card activation and closed accounts
+- [ ] Per-employee permissions, encrypted database/backups, per-device keys, key rotation, physical item custody, and multi-branch settlement remain future work
