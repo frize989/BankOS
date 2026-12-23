@@ -43,7 +43,7 @@ local PIN_MASTER=kh.readAll(); kh.close()
 local function validPin(p) return type(p)=="string" and p:match("^%d%d%d%d%d%d$")~=nil end
 local function pinHash(pin,salt)
  local v=blake3.digestKeyed(PIN_MASTER,salt..":"..pin,32)
- for i=1,2048 do v=blake3.digestKeyed(PIN_MASTER,v..salt..":"..i,32) end
+ for i=1,512 do v=blake3.digestKeyed(PIN_MASTER,v..salt..":"..i,32) end
  return v
 end
 local function setPin(a,pin)

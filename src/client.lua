@@ -11,7 +11,7 @@ local function ask(m)
  counter=counter+1; m.request_id=tostring(os.getComputerID()).."-"..tostring(os.epoch("utc")).."-"..counter
  local ok,packet=pcall(secure.seal,serverId,m); if not ok then printError("Secure request failed: "..tostring(packet)); return nil end
  rednet.send(serverId,packet,protocol)
- local timer=os.startTimer(6)
+ local timer=os.startTimer(20)
  while true do local e,a,b=os.pullEvent()
   if e=="rednet_message" and a==serverId then
    local response,why=secure.open(serverId,b)
@@ -43,7 +43,7 @@ local function issueCard()
  h.write("NOVA_BANK_CARD_V1\n"..r.card_id.."\n"); h.close()
  disk.setLabel(side,"NOVA-"..r.card_id)
  print("NOVA Bank card issued."); print("Card ID: "..r.card_id); print("Linked NOVA ID: "..r.account)
- print("IMPORTANT: This card is not PIN protected yet. Do not use it for account access.")
+ print("Keep your six-digit PIN secret. The card alone cannot authorize account access.")
 end
 local function readCard()
  local side,mount=getDrive(); if not side then printError("No disk drive found. Attach a CC:Tweaked disk drive."); return end
