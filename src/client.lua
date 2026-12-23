@@ -7,7 +7,9 @@ local protocol=config.protocol or common.PROTOCOL
 local secureOk,secure=pcall(function() return dofile("/lib/secure.lua").new(os.getComputerID()) end)
 if not secureOk then printError("Secure transport initialization failed: "..tostring(secure)); return end
 local counter=0
+local bankerSession=nil
 local function ask(m)
+ if role=="banker" and m.type~="PING" and m.type~="BANKER_PIN_STATUS" and m.type~="BANKER_PIN_SETUP" and m.type~="BANKER_LOGIN" then m.session=bankerSession end
  counter=counter+1; m.request_id=tostring(os.getComputerID()).."-"..tostring(os.epoch("utc")).."-"..counter
  local ok,packet=pcall(secure.seal,serverId,m); if not ok then printError("Secure request failed: "..tostring(packet)); return nil end
  rednet.send(serverId,packet,protocol)
@@ -66,6 +68,24 @@ local function customerAction(kind)
  elseif kind=="CUSTOMER_HISTORY" then local r=ask({type=kind,card_id=card,pin=pin}); if r then for _,t in ipairs(r.items) do print(t.id.." | "..t.kind.." | "..t.amount) end end
  elseif kind=="TRANSFER" then write("Destination NOVA ID: "); local target=read(); write("Amount: "); local amount=tonumber(read()); if amount then local r=ask({type=kind,card_id=card,pin=pin,target=target,amount=amount}); if r then print("Transfer complete: "..r.transaction) end end end
 end
+local function bankerLogin()
+ local status=ask({type="BANKER_PIN_STATUS"})
+ if not status then return false end
+ if not status.configured then
+  print("Create a new private banker PIN.")
+  write("New banker PIN (6 digits): "); local p=read("*")
+  write("Confirm banker PIN: "); local p2=read("*")
+  if p~=p2 then printError("PIN confirmation does not match."); return false end
+  if not ask({type="BANKER_PIN_SETUP",pin=p}) then return false end
+  print("Banker PIN configured.")
+ end
+ for attempt=1,3 do
+  write("Banker access PIN: "); local pin=read("*")
+  local result=ask({type="BANKER_LOGIN",pin=pin})
+  if result then bankerSession=result.session; print("Banker authenticated. Session expires in 10 minutes."); return true end
+ end
+ return false
+end
 local function bankerMenu()
  while true do
   print(""); print("NOVA BANKER WORKSTATION"); print("1. Open customer account"); print("2. Credit marks"); print("3. Debit marks"); print("4. Check account balance"); print("5. View transaction history"); print("6. Issue bank card"); print("7. Set / reset customer PIN"); print("0. Exit"); write("> "); local c=read()
@@ -81,17 +101,29 @@ local function atmMenu()
  end
 end
 local function shopMenu()
- print("NOVA PAY SHOP TERMINAL")
+ print("NOVA PAY / MERCHANT TERMINAL")
  while true do
-  print("1. Charge customer"); print("0. Exit"); write("> "); local c=read()
+  print(""); print("1. New customer payment"); print("0. Exit"); write("> "); local c=read()
   if c=="0" then return elseif c=="1" then
-   write("Customer card ID: "); local card=read(); local pin=pinInput()
-   write("Merchant NOVA ID: "); local merchant=read(); write("Amount: "); local amount=tonumber(read())
-   if amount then local r=ask({type="PAY",card_id=card,pin=pin,merchant=merchant,amount=amount}); if r then print("Payment accepted: "..r.transaction) end else printError("Invalid amount.") end
+   local card=cardIdInput()
+   if card then
+    write("Item / order description: "); local description=read()
+    write("Amount in marks: "); local amount=tonumber(read())
+    if not amount or amount<1 or amount%1~=0 then printError("Enter a positive whole-number amount.")
+    else
+     print(""); print("PAYMENT REVIEW"); print("Item: "..description); print("Amount: "..amount.." marks")
+     write("Customer PIN: "); local pin=read("*")
+     write("Confirm payment? (yes/no): "); local confirm=read()
+     if confirm=="yes" then
+      local result=ask({type="PAY",card_id=card,pin=pin,amount=amount,description=description})
+      if result then print("PAYMENT APPROVED"); print("Receipt: "..result.transaction); print("Remaining balance: "..result.balance.." marks") end
+     else print("Payment cancelled.") end
+    end
+   end
   else print("Unknown option.") end
  end
 end
 print("NOVA BANK / "..string.upper(role)); print("Computer ID: "..os.getComputerID()); print("Central server ID: "..serverId)
 local ping=ask({type="PING"}); if not ping then return end
 print("Connected to "..tostring(ping.bank).." | Server "..tostring(ping.server_id))
-if role=="banker" then bankerMenu() elseif role=="atm" then atmMenu() elseif role=="shop" then shopMenu() else printError("Unsupported terminal role.") end
+if role=="banker" then if bankerLogin() then bankerMenu() end elseif role=="atm" then atmMenu() elseif role=="shop" then shopMenu() else printError("Unsupported terminal role.") end
