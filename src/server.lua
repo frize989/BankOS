@@ -192,14 +192,28 @@ local function handle(sender,m)
  reply(sender,m,{ok=false,error="Unknown banking request."})
 end
 print("NOVA BANK CENTRAL SERVER"); print("Server computer ID: "..os.getComputerID()); print("Database: "..DB_PATH)
-local n=0; for _ in pairs(db.accounts) do n=n+1 end; print("Accounts loaded: "..n); print("Status: ONLINE"); print("Commands: help, status, accounts, backup, stop")
+local n=0; for _ in pairs(db.accounts) do n=n+1 end; print("Accounts loaded: "..n); print("Status: ONLINE"); print("Commands: help, status, accounts, backup")
 local running=true
-local function networkLoop() while running do local sender,packet=rednet.receive(PROTOCOL); local m,why=secure.open(sender,packet); if m then local good,e=pcall(handle,sender,m); if not good then printError("Request error: "..tostring(e)) end else print("Rejected packet from "..tostring(sender)..": "..tostring(why)) end end end
-local function consoleLoop() while running do write("NOVA SERVER> "); local c=read()
- if c=="help" then print("Commands: help, status, accounts, backup, stop")
+local function networkLoop()
+ while running do
+  local received, sender, packet = pcall(rednet.receive, PROTOCOL)
+  if received and sender then
+   local m,why=secure.open(sender,packet)
+   if m then local good,e=pcall(handle,sender,m); if not good then printError("Request error: "..tostring(e)) end
+   else print("Rejected packet from "..tostring(sender)..": "..tostring(why)) end
+  elseif not received then print("Network listener recovered from an interrupted event.") end
+ end
+end
+local function consoleLoop()
+ while running do
+  write("NOVA SERVER> ")
+  local inputOk,c=pcall(read)
+  if not inputOk then print("Console input interrupted; server remains online.")
+  elseif c=="help" then print("Commands: help, status, accounts, backup")
  elseif c=="status" then print("Status: ONLINE | Computer ID: "..os.getComputerID())
  elseif c=="accounts" then for id,a in pairs(db.accounts) do print(id.." | "..a.owner.." | "..a.balance.." marks | "..a.status) end
  elseif c=="backup" then local h=fs.open(BACKUP_PATH,"w"); if h then h.write(textutils.serialize(db)); h.close(); print("Backup written to "..BACKUP_PATH) else printError("Backup failed.") end
- elseif c=="stop" then running=false; print("Server stopping."); return else print("Unknown command. Type help.") end
- end end
+ else print("Unknown command. Type help.") end
+ end
+end
 parallel.waitForAny(networkLoop,consoleLoop)

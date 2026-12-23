@@ -47,15 +47,6 @@ local function issueCard()
  print("NOVA Bank card issued."); print("Card ID: "..r.card_id); print("Linked NOVA ID: "..r.account)
  print("Keep your six-digit PIN secret. The card alone cannot authorize account access.")
 end
-local function readCard()
- local side,mount=getDrive(); if not side then printError("No disk drive found. Attach a CC:Tweaked disk drive."); return end
- if not disk.isPresent(side) or not disk.hasData(side) then printError("Insert a NOVA bank card floppy."); return end
- local path=mount.."/nova_card.txt"; if not fs.exists(path) then printError("This disk is not a NOVA bank card."); return end
- local h=fs.open(path,"r"); local first=h.readLine(); local cardId=h.readLine(); h.close()
- if first~="NOVA_BANK_CARD_V1" or not cardId then printError("Invalid NOVA card file."); return end
- local r=ask({type="CARD_CHECK",card_id=cardId})
- if r then print("Card recognized: "..r.card_id); print("Linked NOVA ID: "..r.account); print("Encrypted PIN authentication is not enabled yet."); print("Account access remains blocked for safety.") end
-end
 local function pinInput() write("6-digit customer PIN: "); return read("*") end
 local function cardIdInput()
  local side,mount=getDrive(); if not side or not disk.isPresent(side) or not disk.hasData(side) then printError("Insert bank card floppy."); return nil end
