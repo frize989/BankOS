@@ -10,9 +10,5 @@ elseif command == "help" or command == nil then
   print("  nova atm     - Start an ATM terminal")
   print("  nova banker  - Start the banker workstation")
   print("  nova shop    - Start a shop terminal")
-  print("  nova test    - Open the network connection test")
-  print("  nova update  - Check for and install updates now")
-else
-  printError("Unknown command: " .. tostring(command))
-  print("Run: nova help")
-end
+  print("  nova update  - Install the latest programs and central settings")
+else printError("Unknown command: " .. tostring(command)); print("Run: nova help") end
