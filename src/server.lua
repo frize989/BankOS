@@ -91,14 +91,15 @@ local function handle(sender,m)
  if m.type=="SET_PIN" then
   if role~="banker" then reply(sender,m,{ok=false,error="Only banker can reset PINs."}); return end
   local a=db.accounts[tostring(m.account or "")]; if not a then reply(sender,m,{ok=false,error="NOVA ID not found."}); return end
+  local oldSalt,oldHash,oldFailures,oldLock=a.pin_salt,a.pin_hash,a.pin_failures,a.pin_locked_until
   local good,err=setPin(a,m.pin); if not good then reply(sender,m,{ok=false,error=err}); return end
-  record("PIN_RESET",a.id,0,"Banker PIN reset"); local saved,e=saveDatabase(); if not saved then reply(sender,m,{ok=false,error=e}); return end
+  record("PIN_RESET",a.id,0,"Banker PIN reset"); local saved,e=saveDatabase(); if not saved then a.pin_salt,a.pin_hash,a.pin_failures,a.pin_locked_until=oldSalt,oldHash,oldFailures,oldLock; table.remove(db.transactions); db.next_transaction=db.next_transaction-1; reply(sender,m,{ok=false,error=e}); return end
   reply(sender,m,{ok=true}); return
  end
  if m.type=="CARD_CHECK" then
   if role~="atm" then reply(sender,m,{ok=false,error="Only an ATM can check a bank card."}); return end
   local card=db.cards[tostring(m.card_id or "")]; if not card or card.status~="ACTIVE" then reply(sender,m,{ok=false,error="Card is not registered or has been disabled."}); return end
-  reply(sender,m,{ok=true,card_id=card.id,account=card.account,pin_required=true,pin_enabled=false,error="PIN authentication is not available in this release. Account access is blocked."}); return
+  reply(sender,m,{ok=true,card_id=card.id,account=card.account,pin_required=true,pin_enabled=true}); return
  end
  if m.type=="BALANCE" or m.type=="HISTORY" then
   if role~="banker" then reply(sender,m,{ok=false,error="ATM and shop account access is locked until encrypted PIN authentication is implemented."}); return end

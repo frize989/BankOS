@@ -1,15 +1,18 @@
 # Security Status
 
-This release is a network connectivity foundation only. It has no account database or money movement.
+NOVA uses ChaCha20-Poly1305 for authenticated Rednet message encryption and BLAKE3-derived directional keys. Persistent counters reject replayed messages. The local crypto self-test is not a physical network integration test.
 
-Before banking features are enabled, the project must define and test:
-- Client authentication and authorization.
-- Protection against replayed or forged Rednet messages.
-- PIN handling without storing plaintext PINs.
-- Encryption and integrity protection for database files and backups.
-- Atomic ledger updates and crash recovery.
-- Administrative audit logging and recovery procedures.
+Customer PINs are six decimal digits. The central server stores a keyed BLAKE3-derived verifier, not plaintext PINs. Three failed attempts lock the account for five minutes. PIN verification is performed by the central server over the encrypted Rednet transport.
 
-CC:Tweaked does not automatically provide these protections. Do not claim that the system is encrypted or secure until a compatible, reviewed cryptographic implementation has been integrated and tested.
+Transfers and shop payments are recorded as paired ledger entries and persisted in the central database. ATM operations require an active card ID and PIN. Shop payments require a card ID, PIN, merchant NOVA ID, and amount.
 
-Use this release only to verify that computers can communicate. Do not use it for valuable in-game assets.
+Important limitations:
+- All four computers share the same network secret. A compromised terminal can impersonate other terminals.
+- Six-digit PINs are weak against a compromised terminal or malicious server.
+- Shop terminal PIN entry is not a trusted customer keypad.
+- Card files contain a copyable card identifier and have no cryptographic challenge-response.
+- Counter files must never be rolled back or deleted while retaining the same network key.
+- Database files and backups are not encrypted.
+- No external audit, hardware security, or real-world banking compliance is provided.
+
+Use only disposable test accounts and marks in a trusted private Minecraft world.
