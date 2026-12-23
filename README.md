@@ -11,7 +11,7 @@ NOVA Bank is an experimental in-game banking system for Minecraft 1.21.1 NeoForg
 ## Core 0.5.0
 - Persistent central account database and backup.
 - Banker account creation and manual credit/debit.
-- Balance and transaction history screens.
+- Banker balance and transaction history screens.
 - Banker card issuance to standard CC:Tweaked floppy disks.
 - ATM floppy card detection and server-side active-card lookup.
 - Automatic update and role startup.

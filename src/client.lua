@@ -44,7 +44,7 @@ local function readCard()
  local h=fs.open(path,"r"); local first=h.readLine(); local cardId=h.readLine(); h.close()
  if first~="NOVA_BANK_CARD_V1" or not cardId then printError("Invalid NOVA card file."); return end
  local r=ask({type="CARD_CHECK",card_id=cardId})
- if r then print("Card recognized: "..r.card_id); print("Linked NOVA ID: "..r.account); print("PIN authentication is not implemented yet."); print("Account access remains blocked for safety.") end
+ if r then print("Card recognized: "..r.card_id); print("Linked NOVA ID: "..r.account); print("Encrypted PIN authentication is not enabled yet."); print("Account access remains blocked for safety.") end
 end
 local function bankerMenu()
  while true do
@@ -56,8 +56,8 @@ local function bankerMenu()
 end
 local function atmMenu()
  while true do
-  print(""); print("NOVA ATM"); print("1. Insert bank card / Check card"); print("2. Check balance (legacy test mode)"); print("3. View transaction history (legacy test mode)"); print("0. Exit"); write("> "); local c=read()
-  if c=="1" then readCard() elseif c=="2" then balance() elseif c=="3" then history() elseif c=="0" then return else print("Unknown option.") end
+  print(""); print("NOVA ATM"); print("1. Insert bank card / Check card"); print("0. Exit"); write("> "); local c=read()
+  if c=="1" then readCard() elseif c=="0" then return else print("Unknown option.") end
  end
 end
 local function shopMenu() print("NOVA PAY SHOP TERMINAL"); print("Payments are disabled pending customer PIN authentication."); print("0. Exit"); read() end

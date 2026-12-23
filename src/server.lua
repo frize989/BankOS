@@ -62,7 +62,7 @@ local function handle(sender,m)
   reply(sender,m,{ok=true,card_id=card.id,account=card.account,pin_required=true,pin_enabled=false,error="PIN authentication is not available in this release. Account access is blocked."}); return
  end
  if m.type=="BALANCE" or m.type=="HISTORY" then
-  if role~="atm" and role~="banker" and role~="shop" then reply(sender,m,{ok=false,error="This terminal role cannot access customer accounts."}); return end
+  if role~="banker" then reply(sender,m,{ok=false,error="ATM and shop account access is locked until encrypted PIN authentication is implemented."}); return end
   local id=tostring(m.account or ""); local a=db.accounts[id]; if not a then reply(sender,m,{ok=false,error="NOVA ID not found."}); return end
   if m.type=="BALANCE" then reply(sender,m,{ok=true,account=id,owner=a.owner,balance=a.balance,status=a.status})
   else local items={}; for i=math.max(1,#db.transactions-19),#db.transactions do local tx=db.transactions[i]; if tx.account==id then items[#items+1]=tx end end; reply(sender,m,{ok=true,items=items}) end
