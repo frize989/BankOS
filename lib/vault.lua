@@ -10,6 +10,8 @@ local function readKey()
 end
 local function readCounter()
  local path="data/vault.counter"
+ local backup=path..".bak"
+ if not fs.exists(path) and fs.exists(backup) then fs.move(backup,path) end
  if not fs.exists(path) then return 0 end
  local h=fs.open(path,"r"); if not h then error("Cannot read vault counter.") end
  local n=tonumber(h.readAll()); h.close()
@@ -19,12 +21,19 @@ end
 local function nextCounter()
  local n=readCounter()+1
  if n>9007199254740991 then error("Vault counter exhausted.") end
- local tmp="data/vault.counter.tmp"
+ local path="data/vault.counter"
+ local backup=path..".bak"
+ local tmp=path..".tmp"
  local h=fs.open(tmp,"w"); if not h then error("Cannot write vault counter.") end
  h.write(tostring(n)); h.close()
- if fs.exists("data/vault.counter") then fs.delete("data/vault.counter") end
- local ok,err=pcall(fs.move,tmp,"data/vault.counter")
- if not ok then error("Cannot commit vault counter: "..tostring(err)) end
+ if fs.exists(backup) then fs.delete(backup) end
+ if fs.exists(path) then fs.move(path,backup) end
+ local ok,err=pcall(fs.move,tmp,path)
+ if not ok then
+  if fs.exists(backup) and not fs.exists(path) then fs.move(backup,path) end
+  error("Cannot commit vault counter: "..tostring(err))
+ end
+ if fs.exists(backup) then fs.delete(backup) end
  return n
 end
 local function u64(n)
