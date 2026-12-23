@@ -1,4 +1,8 @@
 local function fail(message) printError(message); return false end
+local function fingerprint(key)
+ local hash=require("ccryptolib.blake3").digest(key,8)
+ return (hash:gsub(".",function(c) return string.format("%02x",string.byte(c)) end))
+end
 local function getDrive()
  for _, side in ipairs(peripheral.getNames()) do
   if peripheral.getType(side)=="drive" then local mount=disk.getMountPath(side); if mount then return side,mount end end
@@ -36,8 +40,16 @@ elseif mode=="install" then
  if fs.exists("data/network.key") then return fail("A local key already exists. Refusing to overwrite it.") end
  local out=fs.open("data/network.key","w"); if not out then return fail("Cannot save local key.") end
  out.write(key); out.close(); print("NOVA network key installed locally."); return true
+elseif mode=="verify" then
+ if not fs.exists("data/network.key") then return fail("Local network key is missing.") end
+ local h=fs.open("data/network.key","r"); local key=h.readAll(); h.close()
+ if #key~=32 then return fail("Local network key has an invalid length.") end
+ print("NOVA key fingerprint: "..fingerprint(key))
+ print("Compare this fingerprint on computers 251, 250, 252, and 253.")
+ return true
 else
  print("Usage: crypto_setup create")
  print("       crypto_setup install")
+ print("       crypto_setup verify")
  return false
 end
