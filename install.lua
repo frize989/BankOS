@@ -1,5 +1,5 @@
 local BASE = "https://raw.githubusercontent.com/frize989/BankOS/main/"
-local files = {"install.lua","updater.lua","startup.lua","nova.lua","settings.lua","src/server.lua","src/client.lua","config/config.example.lua","lib/common.lua"}
+local files = {"install.lua","updater.lua","startup.lua","nova.lua","settings.lua","src/server.lua","src/client.lua","config/config.example.lua","lib/common.lua","lib/crypto/aead.lua","lib/crypto/chacha20.lua","lib/crypto/poly1305.lua","lib/crypto/internal/packing.lua","lib/crypto/internal/util.lua","lib/crypto/LICENSE"}
 if not http then printError("HTTP is disabled. Enable HTTP in CC:Tweaked settings."); return false end
 local staged = {}
 for index, path in ipairs(files) do
