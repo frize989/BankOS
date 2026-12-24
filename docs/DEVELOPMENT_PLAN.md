@@ -22,10 +22,10 @@ Implement versioned storage, write-ahead journal, integrity checks, migration, c
 Implement balanced ledger entries, idempotency, atomic commit/recovery, limits and duplicate-safe receipts.
 
 ## Phase 8 — NOVA ADMIN credential lifecycle
-Implement offline signing-key provisioning, install/login/logout/status/rotate/revoke/recover, signed command envelopes, audit and recovery procedure.
+Early implementation committed: local primary public-key bootstrap, delegated admin grant/revoke, Ed25519 signed command verification, time-window checks, operation allowlist, persistent replay-ID consumption, destructive confirmation callback, execution-intent/result audit, and in-game smoke tests. Phase remains OPEN: the live admin key/signing workflow, secure command transport, key rotation/recovery ceremony, and actual CC:Tweaked tests are not complete.
 
 ## Phase 9 — Authorization
-Implement server-side RBAC, permission grants, scoped admin roles, confirmations and optional two-person approval.
+Early deny-by-default permission checks and a narrow delegated permission set are present in the admin verifier/registry. Full server-side RBAC, customer/banker/merchant permissions, session/device authorization, and two-person approval remain OPEN.
 
 ## Phase 10 — Central server
 Integrate registry, sessions, customer/account services, ledger, audit, backup, monitoring and startup recovery.
@@ -55,7 +55,7 @@ Implement health, metrics, audit search, security events and reports with permis
 Implement terminal/monitor interfaces, keyboard navigation, pagination, status, confirmations and accessibility fallback.
 
 ## Phase 19 — Integration and security tests
-Run unit, simulated integration and actual in-game tests. Report each category separately. Never claim an in-game test based on a simulator.
+Smoke-test scripts now cover software crypto, updater recovery, supervisor lifecycle, admin registry, admin signature/replay verification, and command dispatch. They are committed but have not been executed in Minecraft. Run unit, simulated integration and actual in-game tests; report each category separately. Never claim an in-game test based on a simulator.
 
 ## Phase 20 — Documentation and release
 Finalize installation, admin, user, security, network, crypto, backup and recovery documentation. Publish signed GitHub release artifacts.
