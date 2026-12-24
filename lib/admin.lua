@@ -113,8 +113,10 @@ end
 function Admin:authorize(command)
     if type(command) ~= "table" then return nil, "invalid command envelope" end
     if command.installation_id ~= self.installationId then return nil, "wrong installation" end
+    local targetValid = type(command.target) == "string" and #command.target <= 128
+        and not command.target:find("[\\r\\n\\0]")
     if not clean(command.admin_id, 64) or not clean(command.command_id, 96)
-        or not clean(command.operation, 64) or not clean(command.target, 128) then
+        or not clean(command.operation, 64) or not targetValid then
         return nil, "invalid command identity or target"
     end
     if type(command.issued_at) ~= "number" or type(command.expires_at) ~= "number"
