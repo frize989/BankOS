@@ -21,10 +21,13 @@ assert(primary.admin_id:match("^admin%-"))
 assert(registry:status().initialized == true)
 
 local delegatedKey = "3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c"
-assert(registry:grant("helper01", delegatedKey, { ["process.list"] = true, ["process.status"] = true }))
-assert(registry:revoke("helper01", "test revoke"))
-assert(registry:revoke("helper01", "repeat revoke"))
-local cannotRevokePrimary = registry:revoke(primary.admin_id, "must require recovery")
+local forgedGrant = registry:grant({ primary = false, admin_id = "helper" }, "helper01", delegatedKey, { ["process.list"] = true })
+assert(not forgedGrant)
+local primaryActor = { primary = true, admin_id = primary.admin_id }
+assert(registry:grant(primaryActor, "helper01", delegatedKey, { ["process.list"] = true, ["process.status"] = true }))
+assert(registry:revoke(primaryActor, "helper01", "test revoke"))
+assert(registry:revoke(primaryActor, "helper01", "repeat revoke"))
+local cannotRevokePrimary = registry:revoke(primaryActor, primary.admin_id, "must require recovery")
 assert(not cannotRevokePrimary)
 
 fs.delete(path)
