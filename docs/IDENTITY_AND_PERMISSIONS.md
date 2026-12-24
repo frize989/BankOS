@@ -34,7 +34,14 @@ Copying a device data folder must not create a second trusted device. If a priva
 
 The request signature proves possession of the offline-provisioned Ed25519 private key. It does not authenticate a Rednet session, encrypt traffic, or authorize the requested role. The server administrator must approve the pending device and assign its actual role. The registry supports disable, re-enable, and terminal revoke transitions with permission checks and journaled audit events.
 
-Create signed enrollment requests on a trusted workstation with `tools/sign_device_enrollment.py`. Private Ed25519 and X25519 keys stay offline; only their public keys and the signed request are imported. The tool does not generate keys.
+Create keys and signed enrollment requests on a trusted workstation:
+
+```powershell
+python tools/provision_device_keys.py --output-dir device-keys
+python tools/sign_device_enrollment.py --ed25519-private-key device-keys/device-ed25519-private.pem --ed25519-public-hex YOUR_ED25519_PUBLIC_HEX --x25519-public-hex YOUR_X25519_PUBLIC_HEX --installation-id YOUR_INSTALLATION_ID --requested-role atm --computer-id 42 --software-version 0.1.0-dev --provisioning-id atm-lobby-01 --output atm-lobby-01.enrollment.json
+```
+
+The first tool generates separate Ed25519 and X25519 keys with OpenSSL. The second signs the public enrollment metadata. Private keys stay offline; only their public keys and the signed request are imported. Keep the private files in encrypted storage with a secure backup. The `.gitignore` excludes the generated key directory and enrollment artifacts.
 
 The registry is not yet connected to a Rednet listener or live session handshake. Device status and public-key records are not sufficient to accept financial requests.
 
