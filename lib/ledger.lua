@@ -19,6 +19,7 @@ function Ledger.new(options)
     local self = setmetatable({}, Ledger)
     self.db = options.database
     self.crypto = options.crypto
+    assert(type(self.db.canonicalJSON) == "function", "database canonical JSON encoder required")
     self.installationId = options.installationId or "unconfigured"
     self.maxTransfer = options.maxTransfer or 1000000000
     self.clock = options.clock or function() return os.epoch("utc") end
@@ -74,7 +75,7 @@ function Ledger:transfer(request)
         amount = amount,
         currency = request.currency or "MARK",
     }
-    local payloadJson = Ledger.canonicalJSON(payload)
+    local payloadJson = self.db.canonicalJSON(payload)
     local payloadDigest = hex(self.crypto.sha256(payloadJson))
     local existing = self.db:get("idempotency", requestId)
     if existing then
@@ -157,5 +158,4 @@ function Ledger:listTransactions(accountId, limit)
     return result
 end
 
-Ledger.canonicalJSON = function(value) return require("database").canonicalJSON(value) end
 return Ledger
