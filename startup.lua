@@ -37,6 +37,11 @@ while true do
   end)
   if not ran then printError("NOVA process recovered: "..tostring(result))
   elseif result == false then printError("NOVA process exited unexpectedly.") end
+  if role == "server" and fs.exists("data/server.exit") then
+   fs.delete("data/server.exit")
+   print("NOVA server stopped. Returned to the computer shell.")
+   break
+  end
  else
   printError("NOVA configuration error: "..tostring(config))
  end
