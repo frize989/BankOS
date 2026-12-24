@@ -2,7 +2,7 @@
 
 NOVA Bank is a distributed banking system for Minecraft 1.21.1, NeoForge, CC:Tweaked and optional Advanced Peripherals. Its operating system is BankOS; its currency is Marks; customer identifiers are NOVA IDs.
 
-> Development status: Architecture phase. This repository currently contains design documentation. No banking, cryptographic, updater, or device-provisioning implementation is claimed to be complete or tested in-game.
+> Development status: early implementation. Architecture documents and a fail-closed crypto adapter have been committed. The adapter has an in-game smoke test, but it has not yet been executed in Minecraft. Banking, updater, and device-provisioning systems are not complete.
 
 ## Non-negotiable invariants
 
@@ -20,6 +20,7 @@ NOVA Bank is a distributed banking system for Minecraft 1.21.1, NeoForge, CC:Twe
 - Minecraft 1.21.1 / NeoForge
 - CC:Tweaked Lua runtime
 - Rednet over wired or wireless modems
+- Classic Peripherals Cryptographic Accelerator (required for production security)
 - Advanced Peripherals when present (optional, detected at runtime)
 - GitHub Releases as the distribution channel
 
@@ -28,6 +29,7 @@ NOVA Bank is a distributed banking system for Minecraft 1.21.1, NeoForge, CC:Twe
 - docs/ARCHITECTURE.md — components, trust boundaries, and data flows
 - docs/THREAT_MODEL.md — assets, attackers, threats, and mitigations
 - docs/CRYPTOGRAPHY.md — cryptographic requirements and runtime constraints
+- docs/CRYPTO_PROVIDER_AUDIT.md — pinned provider audit and production gates
 - docs/NETWORK.md — authenticated Rednet protocol design
 - docs/DATABASE.md — schema, ledger, atomicity, and recovery
 - docs/UPDATE_SYSTEM.md — mandatory boot-time updater design
@@ -38,6 +40,10 @@ NOVA Bank is a distributed banking system for Minecraft 1.21.1, NeoForge, CC:Twe
 ## Planned device roles
 
 Central Server, Banker Workstation, ATM, Shop Terminal, Administrative Console, Backup Server, and Monitoring Terminal.
+
+## Cryptography dependency
+
+Production mode requires the Classic Peripherals Cryptographic Accelerator connected to each crypto-enabled computer. The vendored CCryptoLib source and provider limitations are documented in `docs/CRYPTO_PROVIDER_AUDIT.md`. Without the accelerator, crypto-dependent operations fail closed.
 
 ## Security honesty
 
