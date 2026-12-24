@@ -10,7 +10,7 @@ CCryptoLib is vendored at pinned commit 14489aa1ec408f8a07e1292be5ef91dfe8567c74
 Optional capability discovery for Chat Box, Player Detector, Geo Scanner, Inventory Manager, ME/RS Bridge, Environment Detector, Redstone Integrator and Colony Integrator. Missing peripherals must not prevent boot. Player/world data is never authentication.
 
 ## Phase 4 — Device identity and enrollment
-Generate keys in a trusted offline environment, import per-device identity, enrollment request, server approval, registry and revocation. Test copied identity and revoked device behavior.
+Early implementation committed: signed offline enrollment request format/tool, device ID derived from Ed25519 public-key fingerprint, pending registry, administrator approval with assigned role, disable/re-enable/revoke lifecycle, and journaled audit. Phase remains OPEN: live network enrollment, authenticated handshake, device session establishment, copied-identity handling, and in-game tests are missing.
 
 ## Phase 5 — Authenticated network protocol
 Implement handshake, session keys, AEAD, durable sequence/replay protection, expiry, schema validation, rate limiting and reconnect behavior. Prove nonce uniqueness across restarts.
