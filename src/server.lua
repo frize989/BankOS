@@ -343,7 +343,7 @@ local function handle(sender,m)
  reply(sender,m,{ok=false,error="Unknown banking request."})
 end
 print("NOVA BANK CENTRAL SERVER"); print("Server computer ID: "..os.getComputerID()); print("Database: "..DB_PATH)
-local n=0; for _ in pairs(db.accounts) do n=n+1 end; print("Accounts loaded: "..n); print("Status: ONLINE"); print("Commands: help, status, accounts, backup, restore <filename>")
+local n=0; for _ in pairs(db.accounts) do n=n+1 end; print("Accounts loaded: "..n); print("Status: ONLINE"); print("Commands: help, status, accounts, backup, restore <filename>, exit")
 local running=true
 local function networkLoop()
  while running do
@@ -360,7 +360,12 @@ local function consoleLoop()
   write("NOVA SERVER> ")
   local inputOk,c=pcall(read)
   if not inputOk then print("Console input interrupted; server remains online.")
-  elseif c=="help" then print("Commands: help, status, accounts, backup, restore <filename>")
+  elseif c=="help" then print("Commands: help, status, accounts, backup, restore <filename>, exit")
+ elseif c=="exit" then
+  print("Stopping NOVA server and returning to the shell...")
+  running=false
+  local h=fs.open("data/server.exit","w")
+  if h then h.write("exit"); h.close() end
  elseif c=="status" then print("Status: ONLINE | Computer ID: "..os.getComputerID())
  elseif c=="accounts" then for id,a in pairs(db.accounts) do print(id.." | "..a.owner.." | "..a.balance.." marks | "..a.status) end
  elseif c=="backup" then
