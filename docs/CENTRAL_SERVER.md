@@ -44,7 +44,8 @@ local Database = dofile("/lib/database.lua")
 local Ledger = dofile("/lib/ledger.lua")
 local BankService = dofile("/lib/bank_service.lua")
 
-local db, recoveryError = Database.open({ crypto = Crypto })
+-- Use create = true only during an explicit first-install ceremony.
+local db, recoveryError = Database.open({ crypto = Crypto, create = true })
 if not db or db:isReadOnly() then
     error("BankOS database requires recovery: " .. tostring(recoveryError))
 end
@@ -65,7 +66,7 @@ local service = BankService.new({
 })
 ```
 
-The example intentionally denies all requests until real authorization is installed.
+The example intentionally denies all requests until real authorization is installed. On normal boots, omit `create = true`; a missing journal must trigger recovery instead of an empty-bank initialization.
 
 ## Known gaps
 
