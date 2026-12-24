@@ -5,7 +5,7 @@ local Database = dofile("/lib/database.lua")
 local path = "/data/database_corruption_smoke.journal"
 if fs.exists(path) then error("test journal already exists; refusing to overwrite it") end
 
-local db = assert(Database.open({ crypto = Crypto, path = path }))
+local db = assert(Database.open({ crypto = Crypto, path = path, create = true }))
 assert(db:commit({
     { op = "put", table = "test_records", key = "safe", value = { value = 123 } },
 }, { type = "test_fixture" }))
