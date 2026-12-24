@@ -6,7 +6,7 @@ local Ledger = dofile("/lib/ledger.lua")
 local path = "/data/database_ledger_smoke.journal"
 if fs.exists(path) then error("test journal already exists; refusing to overwrite it") end
 
-local db = assert(Database.open({ crypto = Crypto, path = path }))
+local db = assert(Database.open({ crypto = Crypto, path = path, create = true }))
 local ledger = Ledger.new({
     database = db, crypto = Crypto, installationId = "smoke-install",
     clock = function() return 1700000000000 end,
