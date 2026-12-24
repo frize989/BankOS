@@ -75,10 +75,15 @@ local function hex(value)
 end
 
 local function apply(state, operations)
-    for _, operation in ipairs(operations) do
+    for index, operation in ipairs(operations) do
+        if type(operation) ~= "table" or not validName(operation.table, 48)
+            or type(operation.key) ~= "string" or #operation.key < 1 or #operation.key > 128 then
+            return nil, "invalid journal operation fields at index " .. index
+        end
         local bucket = state[operation.table]
         if not bucket then bucket = {}; state[operation.table] = bucket end
         if operation.op == "put" then
+            if operation.value == nil then return nil, "put operation has no value" end
             local copied, err = clone(operation.value)
             if copied == nil then return nil, err or "journal value decoded to null" end
             bucket[operation.key] = copied
@@ -119,6 +124,11 @@ function Database.open(options)
         local line = handle.readLine()
         if line == nil then break end
         lineNumber = lineNumber + 1
+        if #line > 262144 then
+            self.readOnly = true
+            self.recoveryError = "journal record exceeds size limit at line " .. lineNumber
+            break
+        end
         local envelope = decode(line)
         if not envelope or type(envelope.body) ~= "string" or type(envelope.hash) ~= "string" then
             self.readOnly = true
@@ -208,6 +218,7 @@ function Database:commit(operations, metadata)
     if not ok then return nil, tostring(bodyJson) end
     local digest = hex(self.crypto.sha256(bodyJson))
     local line = canonical({ body = bodyJson, hash = digest })
+    if #line > 262144 then return nil, "journal record exceeds 256 KiB limit" end
 
     local handle = fs.open(self.path, "a")
     if not handle then self.readOnly = true; self.recoveryError = "cannot append journal"; return nil, self.recoveryError end
