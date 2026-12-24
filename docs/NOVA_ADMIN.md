@@ -27,7 +27,7 @@ Destructive commands require a short-lived confirmation token and an injected se
 
 `forceStop` detaches the registered handler. It does not kill an arbitrary Lua program, Minecraft process, or Windows process. Handlers must never block on `os.pullEvent` or perform long synchronous work. The updater and bootloader are outside the remotely managed service set.
 
-`lib/admin_dispatch.lua` connects the verifier to the cooperative supervisor. It implements process list/status/stop/force-stop/restart and exposes callback hooks for session termination, device revocation, administrator registry changes, and system control. Those callback-backed operations fail closed when no handler is configured.
+`lib/admin_dispatch.lua` connects the verifier to the cooperative supervisor. `lib/admin_console.lua` provides a local console that accepts signed JSON envelopes only; it does not offer unsigned bypass commands. It implements process list/status/stop/force-stop/restart and exposes callback hooks for session termination, device revocation, administrator registry changes, and system control. Those callback-backed operations fail closed when no handler is configured.
 
 ## In-game smoke tests
 Run on a disposable CC:Tweaked computer after installing the repository files:
