@@ -1,4 +1,4 @@
-local URL = "https://raw.githubusercontent.com/frize989/BankOS/main/install.lua"
+local URL = "https://raw.githubusercontent.com/frize989/BankOS/feature/complete-bank-features/install.lua"
 if not http then printError("NOVA updater: HTTP unavailable."); return false end
 print("NOVA updater: checking GitHub...")
 local response, err = http.get(URL)
