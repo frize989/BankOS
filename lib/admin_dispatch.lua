@@ -40,6 +40,13 @@ function Dispatcher:execute(envelope)
     end
 
     local operation, target = authorized.operation, authorized.target
+    local intentLogged, intentError = appendAudit(self.auditPath, {
+        at = self.clock(), admin_id = authorized.admin_id,
+        command_id = authorized.command_id, operation = operation,
+        target = target, result = "intent",
+    })
+    if not intentLogged then return nil, "execution intent could not be audited: " .. tostring(intentError) end
+
     local result, detail
 
     if operation == "process.list" then
@@ -74,7 +81,7 @@ function Dispatcher:execute(envelope)
         if type(self.callbacks.adminRegistry) ~= "function" then
             result, detail = nil, "administrator registry callback is not configured"
         else
-            result, detail = self.callbacks.adminRegistry(operation, authorized.params)
+            result, detail = self.callbacks.adminRegistry(operation, authorized.params, authorized)
         end
     else
         result, detail = nil, "operation is not implemented by dispatcher"
