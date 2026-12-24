@@ -14,6 +14,12 @@ local ledger = Ledger.new({
 assert(ledger:createAccount("account_a", "customer_a"))
 assert(ledger:createAccount("account_b", "customer_b"))
 assert(ledger:createAccount("treasury", "bank_system"))
+assert(db:commit({
+    { op = "put", table = "test_flags", key = "feature_enabled", value = false },
+    { op = "put", table = "test_values", key = "label", value = "NOVA" },
+}, { type = "scalar_test" }))
+assert(db:get("test_flags", "feature_enabled") == false)
+assert(db:get("test_values", "label") == "NOVA")
 local a0 = assert(ledger:getBalance("account_a"))
 local b0 = assert(ledger:getBalance("account_b"))
 assert(a0.balance == 0 and b0.balance == 0)
