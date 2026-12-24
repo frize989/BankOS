@@ -46,7 +46,7 @@ Implement minimal card data, server-side card status, issue/activate/block/revok
 Implement scheduled/manual encrypted backups, integrity verification, restore preview, anti-rollback metadata and key recovery docs.
 
 ## Phase 16 — Mandatory updater
-Implement boot-time update check, signed manifest verification, staged download, hash validation, migration gates, rollback and offline behavior.
+Early implementation committed: stable startup.lua, boot-time GitHub release check, Ed25519-signed manifest verification, allowlisted paths, per-file size/SHA-256 validation, staged downloads, journaled replacement, and interrupted-update rollback. Offline mode retains the installed application. Offline key generation/signing helpers are in tools/. Phase remains OPEN until a real release key is provisioned, a signed GitHub Release is published, and in-game success/failure/power-loss tests pass. Bootloader self-update and application health-check rollback remain future work.
 
 ## Phase 17 — Monitoring and reporting
 Implement health, metrics, audit search, security events and reports with permission filters.
