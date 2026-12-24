@@ -26,18 +26,31 @@ function Ledger.new(options)
     return self
 end
 
-function Ledger:createAccount(accountId, ownerId, currency)
+local function actorFields(actor)
+    actor = actor or {}
+    return {
+        user_id = type(actor.user_id) == "string" and actor.user_id or "system",
+        device_id = type(actor.device_id) == "string" and actor.device_id or "local",
+        session_id = type(actor.session_id) == "string" and actor.session_id or "local",
+    }
+end
+
+function Ledger:createAccount(accountId, ownerId, currency, actor)
     if not validId(accountId, 48) or not validId(ownerId, 64) then return nil, "invalid account or owner ID" end
     currency = currency or "MARK"
     if not validId(currency, 12) then return nil, "invalid currency code" end
     if self.db:isReadOnly() then return nil, "database is read-only" end
     if self.db:get("accounts", accountId) then return nil, "account already exists" end
+    local actorInfo = actorFields(actor)
     local result, err = self.db:commit({
         { op = "put", table = "accounts", key = accountId, value = {
             id = accountId, owner_id = ownerId, currency = currency,
             status = "active", opened_at = self.clock(),
         } },
-    }, { type = "account_open", account_id = accountId })
+        { op = "put", table = "audit_events", key = "account-open-" .. accountId, value = {
+            type = "account_open", account_id = accountId, actor = actorInfo, at = self.clock(),
+        } },
+    }, { type = "account_open", account_id = accountId, actor = actorInfo })
     if not result then return nil, err end
     return { account_id = accountId, owner_id = ownerId, currency = currency, status = "active" }
 end
@@ -57,7 +70,7 @@ function Ledger:getBalance(accountId)
     return { account_id = accountId, balance = balance, currency = account.currency, status = account.status }
 end
 
-function Ledger:transfer(request)
+function Ledger:transfer(request, actor)
     if type(request) ~= "table" then return nil, "invalid transfer request" end
     local requestId = request.request_id
     local fromId, toId, amount = request.from_account, request.to_account, request.amount
@@ -105,8 +118,10 @@ function Ledger:transfer(request)
         currency = payload.currency,
         status = "committed",
     }
+    local actorInfo = actorFields(actor)
     local transaction = {
         id = transactionId,
+        actor = actorInfo,
         request_id = requestId,
         payload_digest = payloadDigest,
         entries = {
@@ -124,7 +139,11 @@ function Ledger:transfer(request)
             transaction_id = transactionId,
             receipt = receipt,
         } },
-    }, { type = "transfer", request_id = requestId, transaction_id = transactionId })
+        { op = "put", table = "audit_events", key = "transaction-" .. transactionId, value = {
+            type = "transfer_committed", request_id = requestId,
+            transaction_id = transactionId, actor = actorInfo, at = self.clock(),
+        } },
+    }, { type = "transfer", request_id = requestId, transaction_id = transactionId, actor = actorInfo })
     if not committed then return nil, commitError end
     return receipt
 end
