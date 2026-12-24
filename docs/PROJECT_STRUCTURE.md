@@ -9,9 +9,13 @@ BankOS/
   - crypto.lua
   - updater.lua — signed release verification, staging, rollback
   - advanced_peripherals.lua — optional peripheral capability adapter
-  - common.lua, database.lua, vault.lua, network.lua, auth.lua,
-    permissions.lua, audit.lua, transactions.lua, cards.lua,
-    recovery.lua, ui.lua
+  - database.lua — append-only journal and recovery
+  - ledger.lua — account and transfer ledger
+  - bank_service.lua — permission-checked central service boundary
+  - supervisor.lua — cooperative BankOS service lifecycle
+  - admin.lua, admin_registry.lua, admin_dispatch.lua, admin_console.lua
+  - common.lua, vault.lua, network.lua, auth.lua,
+    permissions.lua, audit.lua, cards.lua, recovery.lua, ui.lua
 - vendor/ccryptolib/ — pinned MIT software crypto library
 - src/ — server, ATM, banker, shop, admin, backup, monitoring services (planned)
 - data/ — runtime state; never committed
