@@ -14,6 +14,12 @@ Every request is passed through the injected authorization callback. The callbac
 
 The service intentionally does not implement a Rednet listener or accept raw Rednet messages. Until device enrollment, authenticated handshake, session keys, replay protection, and message framing are implemented and tested, network messages cannot be promoted to a trusted principal.
 
+## Device enrollment registry
+
+`lib/device_registry.lua` accepts a device-signed enrollment proof, derives a stable device ID from the Ed25519 public-key fingerprint, and stores the request as pending. An authenticated administrator can approve it with an assigned role, disable/re-enable it, or revoke it. Registry state changes and audit events share one journal commit.
+
+The signed request can be created offline with `tools/sign_device_enrollment.py`. The signing and X25519 private keys stay outside Minecraft. Enrollment proof is not a network session: Rednet authentication, server challenge handling, directional session keys, replay counters, and encrypted transport are still unimplemented.
+
 ## Journal and ledger
 
 - `lib/database.lua` replays a SHA-256 hash-chained append-only journal.
