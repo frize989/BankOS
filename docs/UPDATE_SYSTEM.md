@@ -1,36 +1,51 @@
 # Mandatory Boot-Time Update System
 
-## Requirement
-Every BankOS computer checks for updates on every startup before launching its role application. This is a mandatory boot behavior, not an optional user preference.
+## Implemented boot behavior
+- startup.lua is the stable boot entrypoint.
+- It attempts an update check before launching /nova.lua.
+- Update failures are warnings; the last installed program remains available.
+- If the role application is not installed, the machine remains in safe maintenance mode.
+- The updater can recover an interrupted file replacement from its transaction journal.
 
-## Boot sequence
-1. startup.lua starts the minimal bootloader.
-2. Bootloader reads last known-good release metadata and local configuration.
-3. It contacts the configured GitHub release endpoint using CC:Tweaked HTTP when enabled and available.
-4. It downloads the signed manifest and compares release version with installed version.
-5. It verifies the manifest signature against a pinned release public key.
-6. It downloads changed files into a staging directory.
-7. It verifies each file size and cryptographic hash against the signed manifest.
-8. It checks compatibility and required free space.
-9. It writes an update journal and preserves the last known-good application directory.
-10. It activates the staged release and runs a self-check.
-11. If self-check fails, it rolls back to the last known-good release.
-12. It launches the selected device role.
+## Release layout
+Each GitHub release tag must contain:
+- release/manifest.json — exact UTF-8 bytes signed with Ed25519.
+- release/manifest.sig — 128 hexadecimal characters encoding the 64-byte Ed25519 signature.
+- Each file listed in the manifest at its repository path.
 
-## Offline and failure behavior
-- GitHub unavailable, timeout, rate limit, or HTTP disabled: boot the last known-good release and show an update warning.
-- Invalid signature, hash mismatch, unexpected path, downgrade, or incompatible schema: reject update and retain current version.
-- Insufficient space or interrupted download: discard staging data only; never touch data, keys, or the active release.
-- No verified local release: enter recovery/maintenance mode; do not initialize an empty bank database.
+Manifest example:
+{
+  "format": 1,
+  "tag": "v0.2.0",
+  "version": "0.2.0",
+  "sequence": 2,
+  "min_bootloader": 1,
+  "files": [
+    {
+      "path": "lib/example.lua",
+      "size": 1234,
+      "sha256": "64 lowercase hex characters"
+    }
+  ]
+}
 
-## Release format
-A signed manifest must contain release version, minimum bootloader version, supported CC:Tweaked range, schema compatibility, release sequence, file paths, sizes, hashes, and migration metadata. Paths must be normalized and restricted to the application directory. No downloaded script executes before verification.
+The signature is over the exact bytes of manifest.json, including whitespace and final newline. Do not parse and re-serialize before signing.
 
-## Critical cryptographic dependency
-CC:Tweaked does not supply a standard built-in public-key signature verifier or SHA-256 API. A vetted, Lua-compatible verifier/hash implementation with provenance, license, test vectors, and in-game tests is a release blocker. Until then, an unsigned GitHub download must never be treated as trusted. Do not substitute TLS alone for artifact signature verification.
+## Trust and key provisioning
+settings.lua contains only the release Ed25519 public key in hexadecimal. The matching private key must remain offline and must never be committed to GitHub or copied to Minecraft computers. An empty public key deliberately disables installation. There is no unsigned fallback.
 
-## Data and migration safety
-Updater never overwrites data/, keys/, device identity, local configuration, or backups. Schema migrations are separate signed migration steps with backup, preflight, journaling, and rollback/recovery plans. A software rollback must not blindly roll back financial data.
+The manifest is fetched from the immutable tag path under raw.githubusercontent.com. Its tag must match the GitHub latest-release tag. The manifest signature is verified before any listed source file is downloaded. Every file's byte count and SHA-256 are checked before staging.
 
-## GitHub workflow
-Use versioned GitHub Releases and immutable release assets. The release-signing private key must remain offline/outside GitHub repository contents and game devices. CI may build/test artifacts but must not expose signing secrets in logs.
+## Path and resource policy
+The updater accepts only Lua source under lib/, src/, vendor/ccryptolib/, plus the upstream CCryptoLib license. It rejects absolute paths, traversal, backslashes, duplicate paths, oversized files, and releases over the configured total size. startup.lua, settings.lua, updater.lua, /data, /keys, and backups are never update targets.
+
+## Installation and recovery
+Files are downloaded into /.update/stage. A journal records the previous existence of every target before replacement. Existing files are moved to /.update/backup, then staged files are activated. If the computer reboots mid-installation, startup recovery restores the prior files from the journal before checking for another update.
+
+This is a best-effort filesystem transaction, not a guarantee of hardware-level atomicity. It must be tested on the target CC:Tweaked version before production use. Financial databases and schema migrations are not part of this source updater.
+
+## Offline behavior and limits
+HTTP must be enabled in the CC:Tweaked server configuration. If GitHub is unreachable, the updater reports a warning and boots the last installed application. If the release key is unprovisioned, no release can be installed. The updater does not yet update its own stable bootloader; that requires a separately signed bootloader migration process.
+
+## Current status
+The updater and boot entrypoint are implemented as an early version. No signed release or release public key is provisioned in this repository yet. In-game crash/recovery tests remain required. Do not treat this implementation as production-ready until those tests pass.
