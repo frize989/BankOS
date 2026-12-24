@@ -28,6 +28,16 @@ UNPROVISIONED -> ENROLLMENT_PENDING -> REGISTERED -> ACTIVE
 
 Copying a device data folder must not create a second trusted device. If a private credential is copied, treat the original identity as compromised and revoke it.
 
+## Device enrollment implementation
+
+`lib/device_registry.lua` implements a first enrollment registry layer. A device submits its Ed25519 public key, X25519 public key, requested role, computer ID, software version, provisioning ID, installation ID, and an Ed25519 proof over the canonical request. The server derives the device ID from the signing public-key fingerprint and stores the device as `pending`.
+
+The request signature proves possession of the offline-provisioned Ed25519 private key. It does not authenticate a Rednet session, encrypt traffic, or authorize the requested role. The server administrator must approve the pending device and assign its actual role. The registry supports disable, re-enable, and terminal revoke transitions with permission checks and journaled audit events.
+
+Create signed enrollment requests on a trusted workstation with `tools/sign_device_enrollment.py`. Private Ed25519 and X25519 keys stay offline; only their public keys and the signed request are imported. The tool does not generate keys.
+
+The registry is not yet connected to a Rednet listener or live session handshake. Device status and public-key records are not sufficient to accept financial requests.
+
 ## NOVA ADMIN lifecycle
 1. Create: initialize the first administrator through a local, owner-controlled bootstrap ceremony while the server is in an uninitialized administrative state.
 2. Provision: generate/import the private signing credential using an approved cryptographic provider; display the public fingerprint for verification.
