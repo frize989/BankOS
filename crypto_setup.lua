@@ -40,6 +40,61 @@ elseif mode=="install" then
  if fs.exists("data/network.key") then return fail("A local key already exists. Refusing to overwrite it.") end
  local out=fs.open("data/network.key","w"); if not out then return fail("Cannot save local key.") end
  out.write(key); out.close(); print("NOVA network key installed locally."); return true
+elseif mode=="admin-create" then
+ if not fs.exists("data/network.key") then return fail("Install the existing network key before creating an admin disk.") end
+ local serverId=os.getComputerID()
+ if fs.exists("device.local.lua") then
+  local ok,device=pcall(dofile,"device.local.lua")
+  if ok and type(device)=="table" and tonumber(device.server_id) then serverId=tonumber(device.server_id) end
+ end
+ write("Central server computer ID ["..serverId.."]: ")
+ local entered=read()
+ if entered~="" then serverId=tonumber(entered) end
+ if not serverId or serverId<1 or serverId%1~=0 then return fail("Invalid central server ID.") end
+ local side,mount=getDrive()
+ if not side or not disk.isPresent(side) or not disk.hasData(side) then return fail("Insert a writable NOVA ADMIN floppy.") end
+ if fs.exists(mount.."/nova_admin.key") then return fail("This floppy already contains a NOVA ADMIN key.") end
+ local h=fs.open("data/network.key","r"); local key=h.readAll(); h.close()
+ local manifest={format="NOVA_ADMIN_V1",network_key=key,server_id=serverId}
+ local out=fs.open(mount.."/nova_admin.key","w")
+ if not out then return fail("Cannot write NOVA ADMIN floppy.") end
+ out.write(textutils.serialize(manifest)); out.close()
+ disk.setLabel(side,"NOVA ADMIN")
+ print("NOVA ADMIN master floppy created.")
+ print("It contains the network key and central server ID.")
+ print("Keep it physically secure. Anyone holding it can join the NOVA network.")
+ return true
+elseif mode=="admin-install" then
+ local side,mount=getDrive()
+ if not side or not disk.isPresent(side) or not disk.hasData(side) then return fail("Insert the NOVA ADMIN floppy.") end
+ local source=mount.."/nova_admin.key"
+ if not fs.exists(source) then return fail("NOVA ADMIN file not found.") end
+ local h=fs.open(source,"r"); local raw=h.readAll(); h.close()
+ local ok,manifest=pcall(textutils.unserialize,raw)
+ if not ok or type(manifest)~="table" or manifest.format~="NOVA_ADMIN_V1" or type(manifest.network_key)~="string" or #manifest.network_key~=32 or type(manifest.server_id)~="number" then return fail("Invalid NOVA ADMIN file.") end
+ if fs.exists("data/network.key") then return fail("A local network key already exists. Refusing to overwrite it.") end
+ print("Select device role:")
+ print("1. Banker workstation")
+ print("2. Shop terminal")
+ print("3. ATM")
+ print("4. Central server")
+ write("Role [1-4]: ")
+ local roles={["1"]="banker",["2"]="shop",["3"]="atm",["4"]="server"}
+ local role=roles[read()]
+ if not role then return fail("Invalid device role.") end
+ local dataPath="data/network.key"
+ if not fs.exists("data") then fs.makeDir("data") end
+ local out=fs.open(dataPath,"w"); if not out then return fail("Cannot save network key.") end
+ out.write(manifest.network_key); out.close()
+ local device={role=role,server_id=manifest.server_id}
+ local config=fs.open("device.local.lua","w")
+ if not config then fs.delete(dataPath); return fail("Cannot save device configuration.") end
+ config.write("return "..textutils.serialize(device)); config.close()
+ print("NOVA ADMIN setup complete.")
+ print("Role: "..role)
+ print("Central server ID: "..manifest.server_id)
+ print("Register this computer ID in the central server trusted device list before use.")
+ return true
 elseif mode=="verify" then
  if not fs.exists("data/network.key") then return fail("Local network key is missing.") end
  local h=fs.open("data/network.key","r"); local key=h.readAll(); h.close()
@@ -51,5 +106,7 @@ else
  print("Usage: crypto_setup create")
  print("       crypto_setup install")
  print("       crypto_setup verify")
+ print("       crypto_setup admin-create")
+ print("       crypto_setup admin-install")
  return false
 end

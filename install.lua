@@ -1,7 +1,7 @@
-local BASE = "https://raw.githubusercontent.com/frize989/BankOS/main/"
+local BASE = "https://raw.githubusercontent.com/frize989/BankOS/feature/complete-bank-features/"
 local files = {
   "install.lua", "updater.lua", "startup.lua", "nova.lua", "settings.lua", "settings.local.example.lua",
-  "src/server.lua", "src/client.lua", "config/config.example.lua", "lib/common.lua",
+  "src/server.lua", "src/client.lua", "config/config.example.lua", "lib/common.lua", "lib/vault.lua",
   "ccryptolib/aead.lua", "ccryptolib/chacha20.lua", "ccryptolib/poly1305.lua",
   "ccryptolib/internal/packing.lua", "ccryptolib/internal/util.lua",
   "ccryptolib/random.lua", "ccryptolib/blake3.lua", "ccryptolib/config.lua",
@@ -13,7 +13,7 @@ local function cleanup()
   for _, path in ipairs(staged) do if fs.exists(path) then fs.delete(path) end end
 end
 for index, path in ipairs(files) do
-  local response, err = http.get(BASE .. path)
+  local response, err = http.get(BASE .. path .. "?v=" .. tostring(os.epoch("utc")))
   if not response then
     cleanup()
     printError("Download failed: " .. path .. " (" .. tostring(err) .. ")")
@@ -73,5 +73,34 @@ if not fs.exists("settings.local.lua") then
   if not ok then printError("Could not create local settings: " .. tostring(err)); return false end
   print("Created settings.local.lua. Configure the merchant NOVA ID there.")
 end
-print("NOVA Bank update completed successfully.")
+if not fs.exists("device.local.lua") then
+  local id = os.getComputerID()
+  print("")
+  print("NOVA FIRST-TIME DEVICE SETUP")
+  print("Computer ID: " .. id)
+  print("Select this device role:")
+  print("1. Central server")
+  print("2. Banker workstation")
+  print("3. Shop terminal")
+  print("4. ATM")
+  write("Role [1-4]: ")
+  local choice = read()
+  local roles = { [ "1" ] = "server", [ "2" ] = "banker", [ "3" ] = "shop", [ "4" ] = "atm" }
+  local role = roles[choice]
+  if not role then printError("Invalid role. Run install again to retry setup."); return false end
+  local serverId = id
+  if role ~= "server" then
+    write("Central server computer ID: ")
+    serverId = tonumber(read())
+    if not serverId or serverId < 1 or serverId % 1 ~= 0 then printError("Invalid server computer ID."); return false end
+  end
+  local device = "return {\n  role = \"" .. role .. "\",\n  server_id = " .. serverId .. "\n}\n"
+  local h = fs.open("device.local.lua", "w")
+  if not h then printError("Cannot save device.local.lua."); return false end
+  h.write(device); h.close()
+  print("Device configured: " .. role .. " | Server ID: " .. serverId)
+else
+  print("Existing device.local.lua preserved.")
+end
+print("NOVA Bank installation/update completed successfully.")
 return true
