@@ -60,7 +60,9 @@ end
 local function clone(value)
     local ok, encoded = pcall(canonical, value)
     if not ok then return nil, tostring(encoded) end
-    return decode(encoded)
+    local decodedOk, copied = pcall(textutils.unserializeJSON, encoded)
+    if not decodedOk then return nil, tostring(copied) end
+    return copied
 end
 
 local function validName(value, limit)
@@ -78,7 +80,7 @@ local function apply(state, operations)
         if not bucket then bucket = {}; state[operation.table] = bucket end
         if operation.op == "put" then
             local copied, err = clone(operation.value)
-            if not copied then return nil, err end
+            if copied == nil then return nil, err or "journal value decoded to null" end
             bucket[operation.key] = copied
         elseif operation.op == "delete" then
             bucket[operation.key] = nil
@@ -188,7 +190,7 @@ function Database:commit(operations, metadata)
         end
         if operation.op == "put" and operation.value == nil then return nil, "put operation requires a value" end
         local copied, err = clone(operation.value)
-        if operation.op == "put" and not copied then return nil, err end
+        if operation.op == "put" and copied == nil then return nil, err or "put value cannot be null" end
         safeOperations[#safeOperations + 1] = {
             op = operation.op, table = operation.table, key = operation.key,
             value = operation.op == "put" and copied or nil,
