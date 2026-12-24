@@ -2,7 +2,7 @@
 
 NOVA Bank is a distributed banking system for Minecraft 1.21.1, NeoForge, CC:Tweaked and optional Advanced Peripherals. Its operating system is BankOS; its currency is Marks; customer identifiers are NOVA IDs.
 
-> Development status: early implementation. Architecture, software crypto, optional Advanced Peripherals discovery, and an early signed boot-time updater are present. They have not yet been validated in-game. No signed release or release public key is provisioned. Banking services and device enrollment remain incomplete. NOVA ADMIN now has early public-key registry, signed-command verification, replay checks, a cooperative service supervisor, and offline command-signing tooling; the admin workflow is not yet wired into a finished server or console.
+> Development status: early implementation. Architecture, software crypto, optional Advanced Peripherals discovery, and an early signed boot-time updater are present. They have not yet been validated in-game. No signed release or release public key is provisioned. Banking services and device enrollment remain incomplete. NOVA ADMIN now has early public-key registry, signed-command verification, replay checks, a cooperative service supervisor, and offline command-signing tooling; the admin modules and signed-envelope local console are not yet wired into a finished banking server.
 
 ## Invariants
 - The central server is the sole authority for balances and financial mutations.
