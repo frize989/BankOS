@@ -12,6 +12,28 @@ local function expect(condition, message)
     if not condition then error("FAIL: " .. message, 0) end
 end
 
+local function hex(data)
+    return (data:gsub(".", function(byte)
+        return string.format("%02x", string.byte(byte))
+    end))
+end
+
+expect(hex(crypto.sha256("abc")) ==
+    "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+    "SHA-256 known-answer vector")
+
+-- RFC 5869, test case 1 (HKDF-HMAC-SHA-256).
+local ikmVector = string.rep(string.char(0x0b), 22)
+local saltVector = ""
+for value = 0x00, 0x0c do saltVector = saltVector .. string.char(value) end
+local infoVector = ""
+for value = 0xf0, 0xf9 do infoVector = infoVector .. string.char(value) end
+local okmVector, hkdfVectorError = crypto.hkdf(ikmVector, saltVector, infoVector, 42)
+expect(okmVector ~= nil, hkdfVectorError or "HKDF RFC 5869 vector")
+expect(hex(okmVector) ==
+    "3cb25f25faacd57a90434f64d0362f2a2d2d0a90cf1a5a4c5db02d56ecc4c5bf34007208d5b887185865",
+    "HKDF RFC 5869 test case 1")
+
 local ed, edErr = crypto.ed25519KeyPair()
 expect(ed ~= nil, edErr or "Ed25519 key generation")
 
