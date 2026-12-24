@@ -223,6 +223,18 @@ function Crypto.hkdf(ikm, salt, info, outputLength)
     return table.concat(output):sub(1, outputLength)
 end
 
+function Crypto.ed25519PublicKey(privateKey)
+    local ok, err = requireReady()
+    if not ok then return fail(err) end
+    if type(privateKey) ~= "string" or #privateKey ~= 32 then
+        return fail("Invalid Ed25519 private key length")
+    end
+    local public, callError = acceleratorCall("derivePublicKey", privateKey)
+    if not public then return fail(callError) end
+    if #public ~= 32 then return fail("Invalid Ed25519 public key length") end
+    return public
+end
+
 function Crypto.ed25519KeyPair()
     local secret, callError = acceleratorCall("generatePrivateKey")
     if not secret then return fail(callError) end
@@ -254,6 +266,18 @@ function Crypto.ed25519Verify(publicKey, message, signature)
     local result, callError = acceleratorCall("verify", message, signature, publicKey)
     if result == nil then return fail(callError) end
     return result == true
+end
+
+function Crypto.x25519PublicKey(privateKey)
+    local ok, err = requireReady()
+    if not ok then return fail(err) end
+    if type(privateKey) ~= "string" or #privateKey ~= 32 then
+        return fail("Invalid X25519 private key length")
+    end
+    local public, callError = acceleratorCall("deriveEcdhPublicKey", privateKey)
+    if not public then return fail(callError) end
+    if #public ~= 32 then return fail("Invalid X25519 public key length") end
+    return public
 end
 
 function Crypto.x25519KeyPair()
