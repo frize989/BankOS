@@ -37,6 +37,20 @@ local function clean(value, maxLength)
         and not value:find("[\r\n\0]")
 end
 
+local operationPolicy = {
+    ["process.list"] = { destructive = false },
+    ["process.status"] = { destructive = false },
+    ["process.stop"] = { destructive = true },
+    ["process.force_stop"] = { destructive = true },
+    ["process.restart"] = { destructive = true },
+    ["device.revoke"] = { destructive = true },
+    ["session.terminate"] = { destructive = true },
+    ["system.shutdown"] = { destructive = true, primary_only = true },
+    ["system.reboot"] = { destructive = true, primary_only = true },
+    ["admin.credential.grant"] = { destructive = true, primary_only = true },
+    ["admin.credential.revoke"] = { destructive = true, primary_only = true },
+}
+
 local function canonical(command)
     local fields = {
         "NOVA-ADMIN-COMMAND-V1",
@@ -70,6 +84,7 @@ function Admin.new(options)
     self.maxLifetimeMs = options.maxLifetimeMs or 60000
     self.maxClockSkewMs = options.maxClockSkewMs or 15000
     self.maxReplayEntries = options.maxReplayEntries or 4096
+    self.verifyConfirmation = options.verifyConfirmation
     return self
 end
 
@@ -115,8 +130,11 @@ function Admin:authorize(command)
     if type(command.params_json) ~= "string" or #command.params_json > 8192 then
         return nil, "invalid command parameters"
     end
+    if command.params_json:sub(1, 1) ~= "{" then return nil, "parameters must be a JSON object" end
     local params = decode(command.params_json)
     if not params then return nil, "parameters must be a JSON object" end
+    local policy = operationPolicy[command.operation]
+    if not policy then return nil, "unsupported administrative operation" end
 
     local registry = decode(readAll(self.registryPath))
     if not registry or type(registry.admins) ~= "table" then return nil, "administrator registry unavailable" end
@@ -135,8 +153,18 @@ function Admin:authorize(command)
     if credential.primary ~= true and permission ~= true then
         return nil, "permission denied: " .. command.operation
     end
-    if credential.primary ~= true and command.operation:match("^system%.") then
-        return nil, "delegated administrators cannot invoke system-wide operations"
+    if policy.primary_only and credential.primary ~= true then
+        return nil, "operation requires the primary NOVA ADMIN identity"
+    end
+    if policy.destructive then
+        if not clean(command.confirmation, 256) then return nil, "destructive command requires a confirmation token" end
+        if type(self.verifyConfirmation) ~= "function" then
+            return nil, "server confirmation verifier is not configured"
+        end
+        local confirmed, confirmationError = self.verifyConfirmation(command, params)
+        if confirmed ~= true then return nil, "confirmation rejected: " .. tostring(confirmationError or "invalid token") end
+    elseif command.confirmation ~= nil and command.confirmation ~= "" then
+        return nil, "unexpected confirmation token on non-destructive command"
     end
 
     local replay, replayError = self:_loadReplay()
