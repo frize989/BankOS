@@ -3,8 +3,8 @@
 ## Phase 1 — Architecture and threat model
 Deliver architecture, threat model, crypto constraints, key hierarchy, admin lifecycle, enrollment flow, permission model, logical schema, protocol, file tree, implementation plan, and compatibility limits. Current repository baseline: design documents only.
 
-## Phase 2 — Cryptographic provider selection
-Select vetted Lua-compatible libraries; verify provenance, license, test vectors, entropy assumptions, and actual CC:Tweaked behavior. Gate: no production mode until this passes.
+## Phase 2 — Cryptographic provider selection and adapter
+Candidate selected and source vendored: CCryptoLib at pinned commit `14489aa1ec408f8a07e1292be5ef91dfe8567c74` (MIT) plus Classic Peripherals Cryptographic Accelerator. Added `lib/crypto.lua` with fail-closed hardware detection and smoke tests in `tests/in_game/crypto_smoke.lua`. This phase remains OPEN until in-game tests, RFC 5869 HKDF vectors, upstream AEAD vectors, hardware API compatibility, and independent source review pass. Production mode is not approved yet.
 
 ## Phase 3 — Device identity and enrollment
 Generate/import per-device identity, enrollment request, server approval, registry, revocation. Test copied identity and revoked device behavior.
