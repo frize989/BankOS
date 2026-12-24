@@ -1,0 +1,13 @@
+# Runtime state and secrets must never be committed.
+data/
+keys/
+backups/
+*.key
+*.pem
+*.db
+*.database
+*.backup
+*.journal
+*.secret
+*.pin
+*.log
