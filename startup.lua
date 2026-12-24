@@ -27,14 +27,24 @@ else
     report("Updater missing", "install lib/updater.lua")
 end
 
-if fs.exists("/nova.lua") then
+local recoveryRequired = fs.exists("/.update/journal.json")
+if recoveryRequired then
+    report("Recovery required", "an interrupted update could not be rolled back")
+end
+
+if fs.exists("/nova.lua") and not recoveryRequired then
     print("Starting NOVA...")
     dofile("/nova.lua")
 else
     print("")
-    print("BankOS core is not installed yet.")
+    if recoveryRequired then
+        print("BankOS stopped to protect the installation.")
+        print("Do not delete /.update/journal.json or its backup files.")
+    else
+        print("BankOS core is not installed yet.")
+    end
     print("This computer is in safe maintenance mode.")
-    print("No bank database has been initialized.")
+    print("No new bank database will be initialized.")
     print("")
     print("Press any key to shut down.")
     os.pullEvent("key")
