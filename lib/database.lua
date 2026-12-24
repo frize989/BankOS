@@ -169,7 +169,7 @@ function Database:scan(tableName)
     local result = {}
     for key, value in pairs(bucket) do
         local copied, err = clone(value)
-        if not copied then return nil, err end
+        if copied == nil then return nil, err or "stored value is null" end
         result[#result + 1] = { key = key, value = copied }
     end
     table.sort(result, function(a, b) return a.key < b.key end)
@@ -191,10 +191,9 @@ function Database:commit(operations, metadata)
         if operation.op == "put" and operation.value == nil then return nil, "put operation requires a value" end
         local copied, err = clone(operation.value)
         if operation.op == "put" and copied == nil then return nil, err or "put value cannot be null" end
-        safeOperations[#safeOperations + 1] = {
-            op = operation.op, table = operation.table, key = operation.key,
-            value = operation.op == "put" and copied or nil,
-        }
+        local safeOperation = { op = operation.op, table = operation.table, key = operation.key }
+        if operation.op == "put" then safeOperation.value = copied end
+        safeOperations[#safeOperations + 1] = safeOperation
     end
     local safeMetadata, metadataError = clone(metadata or {})
     if not safeMetadata then return nil, metadataError end
