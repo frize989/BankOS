@@ -14,7 +14,7 @@ This creates:
 The command prints the raw 32-byte Ed25519 public key as 64 hex characters. Copy only that public hex value into `settings.lua` as `release_public_key` on each BankOS computer. Never put the private key in GitHub, Minecraft, Discord, or a public release.
 
 ## Sign a release manifest
-Create `release/manifest.json` with the exact release metadata and file hashes. Its `tag` must exactly match the GitHub release tag, and `sequence` must increase for every release.
+Build `release/manifest.json` from an explicit file list (the builder calculates exact byte sizes and SHA-256 hashes):\n\n```powershell\npython tools/build_manifest.py --tag v0.2.0 --version 0.2.0 --sequence 2 --files lib/crypto.lua lib/updater.lua lib/advanced_peripherals.lua nova.lua\n```\n\nReplace the example tag/version/sequence and include every runtime dependency required by that release. Its `tag` must exactly match the GitHub release tag, and `sequence` must increase for every release.
 
 Run:
 
