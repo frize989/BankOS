@@ -56,12 +56,51 @@ local function cardIdInput()
  local magic=h.readLine(); local id=h.readLine(); h.close(); if magic~="NOVA_BANK_CARD_V1" then printError("Invalid bank card."); return nil end; return id
 end
 local function customerAction(kind)
- local card=cardIdInput(); if not card then return end; local pin=pinInput()
- if kind=="CUSTOMER_BALANCE" then local r=ask({type=kind,card_id=card,pin=pin}); if r then print("Balance: "..r.balance.." marks") end
- elseif kind=="CUSTOMER_HISTORY" then local r=ask({type=kind,card_id=card,pin=pin}); if r then for _,t in ipairs(r.items) do print(t.id.." | "..t.kind.." | "..t.amount) end end
- elseif kind=="TRANSFER" then write("Destination NOVA ID: "); local target=read(); write("Amount: "); local amount=tonumber(read()); if amount then local r=ask({type=kind,card_id=card,pin=pin,target=target,amount=amount}); if r then print("Transfer complete: "..r.transaction) end end
- elseif kind=="CUSTOMER_SET_PIN" then write("New 6-digit PIN: "); local newPin=read("*"); write("Confirm new PIN: "); local confirm=read("*"); if newPin~=confirm then printError("PIN confirmation does not match."); return end; local r=ask({type=kind,card_id=card,pin=pin,new_pin=newPin}); if r then print("Customer PIN updated.") end end
+ local card = cardIdInput()
+ if not card then return end
+ local pin = pinInput()
+
+ if kind == "CUSTOMER_BALANCE" then
+  local result = ask({type=kind, card_id=card, pin=pin})
+  if result then
+   print("Balance: " .. result.balance .. " marks")
+  end
+ elseif kind == "CUSTOMER_HISTORY" then
+  local result = ask({type=kind, card_id=card, pin=pin})
+  if result then
+   for _, transaction in ipairs(result.items) do
+    print(transaction.id .. " | " .. transaction.kind .. " | " .. transaction.amount)
+   end
+  end
+ elseif kind == "TRANSFER" then
+  write("Destination NOVA ID: ")
+  local target = read()
+  write("Amount: ")
+  local amount = tonumber(read())
+  if amount then
+   local result = ask({type=kind, card_id=card, pin=pin, target=target, amount=amount})
+   if result then
+    print("Transfer complete: " .. result.transaction)
+   end
+  else
+   printError("Invalid amount.")
+  end
+ elseif kind == "CUSTOMER_SET_PIN" then
+  write("New 6-digit PIN: ")
+  local newPin = read("*")
+  write("Confirm new PIN: ")
+  local confirm = read("*")
+  if newPin ~= confirm then
+   printError("PIN confirmation does not match.")
+   return
+  end
+  local result = ask({type=kind, card_id=card, pin=pin, new_pin=newPin})
+  if result then
+   print("Customer PIN updated.")
+  end
+ end
 end
+
 local function bankerLogin()
  local status=ask({type="BANKER_PIN_STATUS"})
  if not status then return false end
