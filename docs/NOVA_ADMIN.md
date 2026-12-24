@@ -1,0 +1,22 @@
+# NOVA ADMIN Registry and Service Supervisor
+
+## First primary administrator
+The initial registry is created locally on the BankOS server. The owner imports a public Ed25519 key generated in a trusted offline environment. The private key never enters the game. The bootstrap API requires the exact local confirmation phrase `INITIALIZE NOVA ADMIN ON THIS COMPUTER` and refuses to overwrite an existing registry.
+
+The administrator ID is derived from the first 12 bytes of SHA-256(public key). It is an identifier, not a secret.
+
+## Delegated administrators
+Only the primary NOVA ADMIN can use the registry management API to grant or revoke delegated administrators. Delegated permissions are limited to process list/status/stop/force-stop/restart and session termination. System-wide actions and credential management are not delegable. The primary key cannot be revoked through the ordinary delegated revocation method; a separate recovery ceremony is required.
+
+## Signed commands
+`lib/admin.lua` verifies an Ed25519 signature over a newline-delimited canonical command payload. It checks installation binding, administrator status, time window, operation allowlist, permission, and command replay. The command ID is persisted before authorization is returned, so a crash can consume a command but cannot make it reusable.
+
+Destructive commands require a short-lived confirmation token and an injected server-side `verifyConfirmation` callback. If that verifier is not configured, destructive commands are denied. A signature alone is not treated as a confirmation.
+
+## Service supervisor
+`lib/supervisor.lua` manages only BankOS service handlers registered by BankOS. Services expose a short, non-blocking event handler and optional stop hook. The supervisor dispatches events and records service transitions.
+
+`forceStop` detaches the registered handler. It does not kill an arbitrary Lua program, Minecraft process, or Windows process. Handlers must never block on `os.pullEvent` or perform long synchronous work. The updater and bootloader are outside the remotely managed service set.
+
+## Filesystem and audit caveats
+The registry, replay state and audit logs are ordinary CC:Tweaked files. A world/server operator with filesystem access can alter them. This is not tamper-proof storage or a secure enclave. Production authorization remains blocked until server-side integration, durable storage semantics, signed-command provisioning, and recovery are tested.
