@@ -1,6 +1,21 @@
-local blake3=dofile("/ccryptolib/blake3.lua")
-local aead=dofile("/ccryptolib/aead.lua")
-local M={}
+local loaded = {}
+local function modulePath(name)
+ if name == "cc.expect" then return "/rom/modules/main/cc/expect.lua" end
+ return "/" .. name:gsub("%.", "/") .. ".lua"
+end
+local function loadModule(name)
+ if loaded[name] ~= nil then return loaded[name] end
+ local path = modulePath(name)
+ if not fs.exists(path) then error("NOVA module file missing: " .. path, 2) end
+ local result = dofile(path)
+ if result == nil then result = true end
+ loaded[name] = result
+ return result
+end
+_G.require = loadModule
+local blake3 = loadModule("ccryptolib.blake3")
+local aead = loadModule("ccryptolib.aead")
+local M = {}
 local function readKey()
  local h=fs.open("data/network.key","r")
  if not h then error("Network key is missing.") end
