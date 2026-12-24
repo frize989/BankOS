@@ -9,6 +9,14 @@ local missing, missingError = Database.open({ crypto = Crypto, path = path })
 assert(not missing and missingError:find("explicit first%-install"))
 assert(not fs.exists(path))
 
+local empty = fs.open(path, "w")
+assert(empty)
+empty.close()
+local emptyDb, emptyError = Database.open({ crypto = Crypto, path = path })
+assert(emptyDb and emptyDb:isReadOnly())
+assert(emptyError and emptyError:find("journal is empty"))
+fs.delete(path)
+
 local db = assert(Database.open({ crypto = Crypto, path = path, create = true }))
 assert(db:commit({
     { op = "put", table = "test_records", key = "safe", value = { value = 123 } },
