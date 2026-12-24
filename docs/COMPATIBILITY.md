@@ -1,26 +1,40 @@
-# CC:Tweaked Compatibility and Limitations
+# CC:Tweaked Compatibility and Optional Peripherals
 
 ## Target
-Minecraft 1.21.1, NeoForge, CC:Tweaked. Advanced Peripherals is optional and must be detected at runtime. The core bank must not crash if an optional peripheral is missing.
+Minecraft 1.21.1, NeoForge, CC:Tweaked. Advanced Peripherals is optional. The core bank must boot in terminal mode when it is absent.
 
 ## Runtime constraints
-- Lua environment is constrained; do not assume native filesystem permissions, secure enclave, TPM, process isolation, or OS-level service manager.
-- CC:Tweaked HTTP must be enabled by server configuration for GitHub updates.
-- Rednet depends on available wired/wireless modems and loaded chunks/network topology.
+- Do not assume filesystem permissions, secure enclave, TPM, process isolation, or OS-level service manager.
+- CC:Tweaked HTTP must be enabled for GitHub updates.
+- Rednet depends on available modems and loaded chunks/network topology.
 - Computer IDs are identifiers, not secrets or cryptographic identities.
 - Floppy disks are copyable media, not secure hardware.
-- Monitors, printers, speakers, and Advanced Peripherals are optional capabilities.
-- Filesystem durability and rename semantics must be tested on the exact mod/runtime build.
-- The base runtime does not provide the full preferred cryptographic suite as a standard API.
-- A cryptographically secure random source cannot be assumed from math.random.
-- Production crypto requires Classic Peripherals' `cryptographic_accelerator` peripheral; if it is absent or disconnects, crypto-dependent operations must fail closed.
+- Monitors, printers, speakers, and Advanced Peripherals are optional.
+- Filesystem durability and rename semantics must be tested on the exact runtime.
+- Base CC:Tweaked has no documented cryptographically secure random API.
+- Advanced Peripherals does not provide cryptographic entropy or a cryptographic accelerator.
 
-## Capability detection
-At startup, discover peripherals by type/capability rather than assuming a side or exact device. Feature modules must degrade to terminal and keyboard interaction when monitors/printers/optional peripherals are absent.
+## Advanced Peripherals support
+The optional adapter is lib/advanced_peripherals.lua. It discovers devices by peripheral type and method, never by fixed side.
+
+| Capability | Peripheral type on 1.21.1 | BankOS use |
+|---|---|---|
+| Chat | chat_box | Notices and operator messages |
+| Player presence | player_detector | Proximity only; never authentication |
+| World scan | geo_scanner | Optional site diagnostics |
+| Player inventory | inventory_manager | Explicit item/card workflows |
+| Applied Energistics 2 | me_bridge | Optional treasury stockroom |
+| Refined Storage | rs_bridge | Optional treasury stockroom |
+| Environment | environment_detector | Optional telemetry |
+| Redstone | redstone_integrator | Status indicators |
+| Colony | colony_integrator | Optional settlement integration |
+
+Missing peripherals never prevent boot. Player/world information is never proof of identity, authorization, account ownership, or transaction approval. On 1.21.1 the documented identifiers use underscore names; earlier versions may use camelCase.
 
 ## Security modes
-Production mode must refuse to enable financial operations when mandatory cryptographic verification or durable storage prerequisites are missing. Development mode may support simulation with a persistent visible warning and test-only data. It must never be confused with production mode.
+Production mode must refuse financial operations when cryptographic verification, key provisioning, anti-replay, or durable storage prerequisites are missing. Development mode may simulate with a persistent warning and test-only data.
 
-## Required production dependency
+## Cryptography status
+BankOS vendors CCryptoLib for software SHA-256, Ed25519 verification, X25519 operations, ChaCha20-Poly1305 and PBKDF2. Key generation and signing are offline provisioning tasks. In-game random generation is disabled because base CC:Tweaked has no documented secure entropy source. Production remains blocked until key provisioning, durable nonce counters, replay protection, and recovery are implemented and tested.
 
-Classic Peripherals supports Minecraft 1.21.1 and NeoForge. Its Cryptographic Accelerator exposes random bytes, Ed25519, X25519, SHA-256, and HMAC APIs. BankOS uses the accelerator API directly for entropy and asymmetric operations. Do not enable production banking without it.
+No Classic Peripherals dependency is used or required.
