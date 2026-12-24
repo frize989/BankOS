@@ -60,7 +60,7 @@ local function customerAction(kind)
  if kind=="CUSTOMER_BALANCE" then local r=ask({type=kind,card_id=card,pin=pin}); if r then print("Balance: "..r.balance.." marks") end
  elseif kind=="CUSTOMER_HISTORY" then local r=ask({type=kind,card_id=card,pin=pin}); if r then for _,t in ipairs(r.items) do print(t.id.." | "..t.kind.." | "..t.amount) end end
  elseif kind=="TRANSFER" then write("Destination NOVA ID: "); local target=read(); write("Amount: "); local amount=tonumber(read()); if amount then local r=ask({type=kind,card_id=card,pin=pin,target=target,amount=amount}); if r then print("Transfer complete: "..r.transaction) end end
- elseif kind=="CUSTOMER_SET_PIN" then write("New 6-digit PIN: "); local newPin=read("*"); write("Confirm new PIN: "); local confirm=read("*"); if newPin~=confirm then printError("PIN confirmation does not match."); return end; local r=ask({type=kind,card_id=card,pin=pin,new_pin=newPin}); if r then print("Customer PIN updated.") end end end
+ elseif kind=="CUSTOMER_SET_PIN" then write("New 6-digit PIN: "); local newPin=read("*"); write("Confirm new PIN: "); local confirm=read("*"); if newPin~=confirm then printError("PIN confirmation does not match."); return end; local r=ask({type=kind,card_id=card,pin=pin,new_pin=newPin}); if r then print("Customer PIN updated.") end end
 end
 local function bankerLogin()
  local status=ask({type="BANKER_PIN_STATUS"})
