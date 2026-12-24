@@ -26,7 +26,8 @@ function BankService:_authorize(principal, permission, request)
         return nil, "authenticated principal required"
     end
     if self.rateLimit then
-        local allowed, reason = self.rateLimit(principal, permission)
+        local rateOk, allowed, reason = pcall(self.rateLimit, principal, permission)
+        if not rateOk then return nil, "rate limiter error: " .. tostring(allowed) end
         if allowed ~= true then return nil, reason or "rate limit exceeded" end
     end
     local ok, allowed, reason = pcall(self.authorize, principal, permission, request)
