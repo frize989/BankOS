@@ -29,7 +29,7 @@ Chat Box for notices; Player Detector for proximity only; Geo Scanner for site d
 CCryptoLib provides software primitives. Base CC:Tweaked has no documented secure entropy API, so key generation and signing are offline provisioning tasks and random byte generation is disabled in-game. Production banking is blocked until offline key provisioning, nonce/counter durability, replay protection and recovery are implemented and tested. See docs/CRYPTO_PROVIDER_AUDIT.md.
 
 ## Updating
-startup.lua invokes lib/updater.lua on every boot. Updates require an Ed25519-signed release manifest and per-file SHA-256 checks. Configure only the public signing key in settings.lua. HTTP must be enabled in CC:Tweaked. An empty key disables installation. See docs/UPDATE_SYSTEM.md.
+startup.lua invokes lib/updater.lua on every boot. Updates require an Ed25519-signed release manifest and per-file SHA-256 checks. Configure only the public signing key in settings.lua. HTTP must be enabled in CC:Tweaked. An empty key disables installation. Generate and sign release manifests with tools/sign_release.py; see docs/RELEASE_SIGNING.md and docs/UPDATE_SYSTEM.md.
 
 ## Security honesty
 CC:Tweaked is not a secure enclave. A world/server operator or anyone with filesystem access may inspect local files and runtime state. Rednet does not provide encryption by itself. Advanced Peripherals does not change these security boundaries.
