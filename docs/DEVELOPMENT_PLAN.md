@@ -16,10 +16,10 @@ Generate keys in a trusted offline environment, import per-device identity, enro
 Implement handshake, session keys, AEAD, durable sequence/replay protection, expiry, schema validation, rate limiting and reconnect behavior. Prove nonce uniqueness across restarts.
 
 ## Phase 6 — Persistent storage and recovery
-Implement versioned storage, write-ahead journal, integrity checks, migration, corruption handling and encrypted backups.
+Early implementation committed: append-only canonical JSON journal, sequence/hash-chain validation, multi-operation journal commits, startup replay, and fail-closed read-only mode on malformed/corrupt records. Phase remains OPEN: snapshots, compaction, schema migration, encrypted backups, restore, anti-rollback, and real power-loss/filesystem tests are missing. Hash chaining is not keyed authentication.
 
 ## Phase 7 — Ledger and transaction engine
-Implement balanced ledger entries, idempotency, atomic commit/recovery, limits and duplicate-safe receipts.
+Early implementation committed: account opening, integer-Mark balances derived from balanced ledger entries, transfer limits, deterministic transaction IDs, request-ID idempotency, conflict rejection, and transaction/idempotency/audit writes in one journal record. Phase remains OPEN: funding/cash operations, refunds, merchant settlement, account freeze/close, stronger reconciliation, and crash tests are missing.
 
 ## Phase 8 — NOVA ADMIN credential lifecycle
 Early implementation committed: local primary public-key bootstrap, delegated admin grant/revoke, Ed25519 signed command verification, time-window checks, operation allowlist, persistent replay-ID consumption, destructive confirmation callback, execution-intent/result audit, and in-game smoke tests. Phase remains OPEN: the live admin key/signing workflow, secure command transport, key rotation/recovery ceremony, and actual CC:Tweaked tests are not complete.
@@ -28,7 +28,7 @@ Early implementation committed: local primary public-key bootstrap, delegated ad
 Early deny-by-default permission checks and a narrow delegated permission set are present in the admin verifier/registry. Full server-side RBAC, customer/banker/merchant permissions, session/device authorization, and two-person approval remain OPEN.
 
 ## Phase 10 — Central server
-Integrate registry, sessions, customer/account services, ledger, audit, backup, monitoring and startup recovery.
+Early internal request boundary committed in `lib/bank_service.lua` for account open/balance, transfer, and history, with injected deny-by-default authorization and optional rate limiting. This is not yet a network server: device enrollment, authenticated Rednet sessions, real RBAC/ownership checks, customer authentication, and server boot orchestration remain OPEN.
 
 ## Phase 11 — Banker workstation
 Implement banker authentication and permission-aware workflows.
@@ -55,7 +55,7 @@ Implement health, metrics, audit search, security events and reports with permis
 Implement terminal/monitor interfaces, keyboard navigation, pagination, status, confirmations and accessibility fallback.
 
 ## Phase 19 — Integration and security tests
-Smoke-test scripts now cover software crypto, updater recovery, supervisor lifecycle, admin registry, admin signature/replay verification, and command dispatch. They are committed but have not been executed in Minecraft. Run unit, simulated integration and actual in-game tests; report each category separately. Never claim an in-game test based on a simulator.
+Smoke-test scripts now cover software crypto, updater recovery, supervisor lifecycle, admin registry, admin signature/replay verification, command dispatch, journal/ledger idempotency, corruption fail-closed behavior, and central service authorization. They are committed but have not been executed in Minecraft. Run unit, simulated integration and actual in-game tests; report each category separately. Never claim an in-game test based on a simulator.
 
 ## Phase 20 — Documentation and release
 Finalize installation, admin, user, security, network, crypto, backup and recovery documentation. Publish signed GitHub release artifacts.
