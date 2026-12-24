@@ -22,6 +22,7 @@ BankOS/
 - data/ — runtime state; never committed
 - keys/ — provisioned private device keys; never committed
 - .update/ — staging, backup and recovery journal; never committed
+- tools/ — offline key provisioning and signed command/enrollment utilities
 - docs/
 - tests/
 
