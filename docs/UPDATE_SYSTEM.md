@@ -47,5 +47,8 @@ This is a best-effort filesystem transaction, not a guarantee of hardware-level 
 ## Offline behavior and limits
 HTTP must be enabled in the CC:Tweaked server configuration. If GitHub is unreachable, the updater reports a warning and boots the last installed application. If the release key is unprovisioned, no release can be installed. The updater does not yet update its own stable bootloader; that requires a separately signed bootloader migration process.
 
+## Recovery test
+Run `lua tests/in_game/updater_recovery_smoke.lua` on a disposable computer to verify recovery from a simulated interrupted file replacement. The test refuses to run if `/.update` or its fixture paths already exist, and removes its fixtures afterward.
+
 ## Current status
 The updater and boot entrypoint are implemented as an early version. No signed release or release public key is provisioned in this repository yet. In-game crash/recovery tests remain required. Do not treat this implementation as production-ready until those tests pass.
