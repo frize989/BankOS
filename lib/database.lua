@@ -98,6 +98,7 @@ function Database.open(options)
 
     local self = setmetatable({}, Database)
     self.crypto = options.crypto
+    self.canonicalJSON = canonical
     self.path = options.path or "/data/bankos.journal"
     self.state = {}
     self.sequence = 0
