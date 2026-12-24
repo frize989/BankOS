@@ -115,7 +115,15 @@ function Database.open(options)
 
     local parent = fs.getDir(self.path)
     if parent ~= "" and not fs.exists(parent) then fs.makeDir(parent) end
-    if not fs.exists(self.path) then return self end
+    if not fs.exists(self.path) then
+        if options.create ~= true then
+            return nil, "journal is missing; explicit first-install initialization is required"
+        end
+        local initial = fs.open(self.path, "w")
+        if not initial then return nil, "cannot create initial journal" end
+        initial.close()
+        return self
+    end
 
     local handle = fs.open(self.path, "r")
     if not handle then return nil, "cannot open journal for recovery" end
