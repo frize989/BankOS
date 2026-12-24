@@ -3,6 +3,22 @@ if fs.exists("updater.lua") then
  local ok, result = pcall(shell.run, "updater.lua")
  if not ok or result == false then printError("Startup update failed; continuing with installed version.") end
 end
+local function ensureNetworkKey()
+ if fs.exists("data/network.key") then return true end
+ printError("NOVA network key is missing.")
+ print("Insert the NOVA KEY floppy into this computer's disk drive.")
+ print("The key will be installed automatically.")
+ while not fs.exists("data/network.key") do
+  if fs.exists("crypto_setup.lua") then
+   local ok, result = pcall(shell.run, "crypto_setup.lua", "install")
+   if ok and result and fs.exists("data/network.key") then return true end
+  end
+  print("Waiting for NOVA KEY floppy. Press Enter to retry.")
+  read()
+ end
+ return true
+end
+ensureNetworkKey()
 local common = dofile("lib/common.lua")
 while true do
  local ok, config = pcall(common.loadConfig)
