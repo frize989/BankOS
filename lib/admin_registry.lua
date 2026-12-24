@@ -125,7 +125,10 @@ function Registry:bootstrapPrimary(publicKeyHex, ownerConfirmation)
     return { admin_id = id, fingerprint = fingerprint(self.crypto, publicKey) }
 end
 
-function Registry:grant(adminId, publicKeyHex, permissions)
+function Registry:grant(actor, adminId, publicKeyHex, permissions)
+    if type(actor) ~= "table" or actor.primary ~= true or type(actor.admin_id) ~= "string" then
+        return nil, "only an authenticated primary NOVA ADMIN may grant administrators"
+    end
     if type(adminId) ~= "string" or not adminId:match("^[%w_%-]+$") or #adminId > 64 then
         return nil, "invalid administrator ID"
     end
@@ -156,7 +159,10 @@ function Registry:grant(adminId, publicKeyHex, permissions)
     return true
 end
 
-function Registry:revoke(adminId, reason)
+function Registry:revoke(actor, adminId, reason)
+    if type(actor) ~= "table" or actor.primary ~= true or type(actor.admin_id) ~= "string" then
+        return nil, "only an authenticated primary NOVA ADMIN may revoke administrators"
+    end
     local state, err = self:_load()
     if not state then return nil, err or "administrator registry is not initialized" end
     local credential = state.admins[adminId]
