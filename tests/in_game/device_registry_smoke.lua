@@ -6,7 +6,7 @@ local Registry = dofile("/lib/device_registry.lua")
 local path = "/data/device_registry_smoke.journal"
 if fs.exists(path) then error("test journal already exists; refusing to overwrite it") end
 
-local db = assert(Database.open({ crypto = Crypto, path = path }))
+local db = assert(Database.open({ crypto = Crypto, path = path, create = true }))
 local registry = Registry.new({
     database = db, crypto = Crypto, installationId = "enroll-smoke",
     clock = function() return 1700000000000 end,
