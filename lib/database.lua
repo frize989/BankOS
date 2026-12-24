@@ -131,7 +131,7 @@ function Database.open(options)
         end
         local body = decode(envelope.body)
         if not body or body.sequence ~= self.sequence + 1 or body.previous_hash ~= self.lastHash
-            or type(body.operations) ~= "table" then
+            or type(body.operations) ~= "table" or not isArray(body.operations) or #body.operations < 1 or #body.operations > 128 then
             self.readOnly = true
             self.recoveryError = "journal sequence or chain mismatch at line " .. lineNumber
             break
@@ -176,7 +176,7 @@ end
 
 function Database:commit(operations, metadata)
     if self.readOnly then return nil, "database is in read-only recovery mode: " .. tostring(self.recoveryError) end
-    if type(operations) ~= "table" or #operations < 1 or #operations > 128 then
+    if type(operations) ~= "table" or not isArray(operations) or #operations < 1 or #operations > 128 then
         return nil, "transaction requires 1..128 operations"
     end
     local safeOperations = {}
