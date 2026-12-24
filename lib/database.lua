@@ -122,7 +122,19 @@ function Database.open(options)
         local initial = fs.open(self.path, "w")
         if not initial then return nil, "cannot create initial journal" end
         initial.close()
+        local initialized, initializeError = self:commit({
+            { op = "put", table = "system_meta", key = "format", value = {
+                version = 1, created_at = os.epoch("utc"),
+            } },
+        }, { type = "database_initialize" })
+        if not initialized then return nil, initializeError end
         return self
+    end
+
+    if fs.getSize(self.path) == 0 then
+        self.readOnly = true
+        self.recoveryError = "journal is empty; possible truncation or interrupted initialization"
+        return self, self.recoveryError
     end
 
     local handle = fs.open(self.path, "r")
