@@ -8,6 +8,15 @@ The administrator ID is derived from the first 12 bytes of SHA-256(public key). 
 ## Delegated administrators
 Only the primary NOVA ADMIN can use the registry management API to grant or revoke delegated administrators. Delegated permissions are limited to process list/status/stop/force-stop/restart and session termination. System-wide actions and credential management are not delegable. The primary key cannot be revoked through the ordinary delegated revocation method; a separate recovery ceremony is required.
 
+## Signing commands offline
+The operator can sign a command envelope on a trusted workstation with `tools/sign_admin_command.py` and an Ed25519 private PEM key. Example:
+
+```powershell
+python tools/sign_admin_command.py --private-key admin-signing-private.pem --installation-id YOUR_INSTALLATION_ID --admin-id YOUR_ADMIN_ID --command-id cmd-unique-001 --issued-at 1700000000000 --expires-at 1700000030000 --operation process.list --output command.json
+```
+
+Use current Unix epoch milliseconds for timestamps and a new command ID every time. For destructive operations, obtain the short-lived confirmation token from the server workflow and pass it with `--confirmation`. Do not send the private key to the Minecraft computer. The signed JSON envelope is the only artifact sent to BankOS. The utility is a signing primitive, not yet an interactive console or transport client.
+
 ## Signed commands
 `lib/admin.lua` verifies an Ed25519 signature over a newline-delimited canonical command payload. It checks installation binding, administrator status, time window, operation allowlist, permission, and command replay. The command ID is persisted before authorization is returned, so a crash can consume a command but cannot make it reusable.
 
