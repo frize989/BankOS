@@ -2,7 +2,7 @@
 
 NOVA Bank is a distributed banking system for Minecraft 1.21.1, NeoForge, CC:Tweaked and optional Advanced Peripherals. Its operating system is BankOS; its currency is Marks; customer identifiers are NOVA IDs.
 
-> Development status: early implementation. Architecture, software crypto, optional Advanced Peripherals discovery, and an early signed boot-time updater are present. They have not yet been validated in-game. No signed release or release public key is provisioned. Banking services and device enrollment remain incomplete. NOVA ADMIN now has early public-key registry, signed-command verification, replay checks, a cooperative service supervisor, and offline command-signing tooling; the admin modules and signed-envelope local console are not yet wired into a finished banking server.
+> Development status: early implementation. Architecture, software crypto, optional Advanced Peripherals discovery, and an early signed boot-time updater are present. They have not yet been validated in-game. No signed release or release public key is provisioned. An early append-only journal, integer-Mark ledger, idempotent transfer engine, and permission-checked internal bank-service boundary are now committed. Network authentication, customer/device enrollment, and production RBAC remain incomplete. NOVA ADMIN now has early public-key registry, signed-command verification, replay checks, a cooperative service supervisor, and offline command-signing tooling; the admin modules and signed-envelope local console are not yet wired into a finished banking server.
 
 ## Invariants
 - The central server is the sole authority for balances and financial mutations.
@@ -27,6 +27,9 @@ Chat Box for notices; Player Detector for proximity only; Geo Scanner for site d
 
 ## Cryptography status
 CCryptoLib provides software primitives. Base CC:Tweaked has no documented secure entropy API, so key generation and signing are offline provisioning tasks and random byte generation is disabled in-game. Production banking is blocked until offline key provisioning, nonce/counter durability, replay protection and recovery are implemented and tested. See docs/CRYPTO_PROVIDER_AUDIT.md.
+
+## Central server foundation
+See `docs/CENTRAL_SERVER.md` for the current internal service boundary. The journal and ledger are early prototypes; the journal hash chain is not keyed authentication and has not been validated against power loss. No Rednet request is accepted as authenticated until the future device/session layer is implemented.
 
 ## Updating
 startup.lua invokes lib/updater.lua on every boot. Updates require an Ed25519-signed release manifest and per-file SHA-256 checks. Configure only the public signing key in settings.lua. HTTP must be enabled in CC:Tweaked. An empty key disables installation. Generate and sign release manifests with tools/sign_release.py; see docs/RELEASE_SIGNING.md and docs/UPDATE_SYSTEM.md.
