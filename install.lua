@@ -1,4 +1,4 @@
-local BASE = "https://raw.githubusercontent.com/frize989/BankOS/f1c8c41e1708bdc7c0868cc3222fb4aa083f7a4f/"
+local BASE = "https://raw.githubusercontent.com/frize989/BankOS/feature/complete-bank-features/"
 local files = {
   "install.lua", "updater.lua", "startup.lua", "nova.lua", "settings.lua", "settings.local.example.lua",
   "src/server.lua", "src/client.lua", "config/config.example.lua", "lib/common.lua", "lib/vault.lua",
@@ -13,7 +13,7 @@ local function cleanup()
   for _, path in ipairs(staged) do if fs.exists(path) then fs.delete(path) end end
 end
 for index, path in ipairs(files) do
-  local response, err = http.get(BASE .. path)
+  local response, err = http.get(BASE .. path .. "?v=" .. tostring(os.epoch("utc")))
   if not response then
     cleanup()
     printError("Download failed: " .. path .. " (" .. tostring(err) .. ")")
