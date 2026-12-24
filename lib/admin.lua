@@ -189,6 +189,7 @@ function Admin:authorize(command)
     if not logged then return nil, "audit failed; command not released: " .. tostring(logError) end
     return {
         admin_id = command.admin_id,
+        primary = credential.primary == true,
         operation = command.operation,
         target = command.target,
         params = params,
