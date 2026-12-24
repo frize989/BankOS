@@ -1,0 +1,72 @@
+# Central NOVA Bank Service
+
+## Implemented core boundary
+
+`lib/bank_service.lua` is an internal server-side request router. It accepts a principal supplied by a trusted session layer and an application request. It does not read identity, role, owner, or permissions from the request body.
+
+Current allowlisted request types:
+- `account.open` — requires `account.open`.
+- `account.balance` — requires `account.read`.
+- `transaction.transfer` — requires `transaction.transfer`.
+- `transaction.history` — requires `transaction.read`.
+
+Every request is passed through the injected authorization callback. The callback must check current session validity, device status, user status, permission grants, account ownership/scope, account state, and any limits relevant to the operation. The optional rate-limit callback fails closed when it rejects or throws.
+
+The service intentionally does not implement a Rednet listener or accept raw Rednet messages. Until device enrollment, authenticated handshake, session keys, replay protection, and message framing are implemented and tested, network messages cannot be promoted to a trusted principal.
+
+## Journal and ledger
+
+- `lib/database.lua` replays a SHA-256 hash-chained append-only journal.
+- `lib/ledger.lua` records account opening and transfers.
+- A transfer writes its transaction, idempotency outcome, and audit event in one database journal record.
+- Each transfer uses integer Marks and balanced entries.
+- Repeating the same request ID and payload returns the original receipt.
+- Reusing a request ID with a different payload is rejected.
+- Account balances are derived from ledger entries, not client-supplied values.
+
+The hash chain detects accidental corruption but is not keyed authentication. The journal currently has no compaction, snapshotting, or proven power-loss durability. The implementation is an early development foundation, not a production banking database.
+
+## Internal use
+
+Create the crypto provider, open the database, create the ledger, and then construct the service with a real authorization provider:
+
+```lua
+local Crypto = dofile("/lib/crypto.lua")
+assert(Crypto.init())
+
+local Database = dofile("/lib/database.lua")
+local Ledger = dofile("/lib/ledger.lua")
+local BankService = dofile("/lib/bank_service.lua")
+
+local db, recoveryError = Database.open({ crypto = Crypto })
+if not db or db:isReadOnly() then
+    error("BankOS database requires recovery: " .. tostring(recoveryError))
+end
+
+local ledger = Ledger.new({
+    database = db,
+    crypto = Crypto,
+    installationId = "YOUR_INSTALLATION_ID",
+})
+
+local service = BankService.new({
+    ledger = ledger,
+    authorize = function(principal, permission, request)
+        -- Replace with the real session registry and server-side RBAC.
+        -- Never trust principal fields that came directly from Rednet.
+        return false, "authorization provider not configured"
+    end,
+})
+```
+
+The example intentionally denies all requests until real authorization is installed.
+
+## Known gaps
+
+- No device enrollment, challenge-response, or authenticated Rednet transport.
+- No customer login, PIN/card authentication, banker login, or session registry.
+- No production RBAC policy or ownership implementation.
+- No funding, cash deposit/withdrawal, fee, refund, or merchant settlement workflows.
+- No database snapshots, compaction, restore, or anti-rollback.
+- No power-loss guarantees until tested in the target Minecraft/mod version.
+- No actual in-game test execution has been reported.
