@@ -29,5 +29,14 @@ Destructive commands require a short-lived confirmation token and an injected se
 
 `lib/admin_dispatch.lua` connects the verifier to the cooperative supervisor. It implements process list/status/stop/force-stop/restart and exposes callback hooks for session termination, device revocation, administrator registry changes, and system control. Those callback-backed operations fail closed when no handler is configured.
 
+## In-game smoke tests
+Run on a disposable CC:Tweaked computer after installing the repository files:
+- `lua tests/in_game/supervisor_smoke.lua`
+- `lua tests/in_game/admin_registry_smoke.lua`
+- `lua tests/in_game/admin_verify_smoke.lua`
+- `lua tests/in_game/admin_dispatch_smoke.lua`
+
+The tests use public test-vector keys and temporary files. They are committed but have not yet been executed in Minecraft.
+
 ## Filesystem and audit caveats
 The registry, replay state and audit logs are ordinary CC:Tweaked files. A world/server operator with filesystem access can alter them. This is not tamper-proof storage or a secure enclave. Production authorization remains blocked until server-side integration, durable storage semantics, signed-command provisioning, and recovery are tested.
