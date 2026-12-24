@@ -12,6 +12,7 @@ BankOS/
   - database.lua — append-only journal and recovery
   - ledger.lua — account and transfer ledger
   - bank_service.lua — permission-checked central service boundary
+  - device_registry.lua — signed device enrollment and lifecycle
   - supervisor.lua — cooperative BankOS service lifecycle
   - admin.lua, admin_registry.lua, admin_dispatch.lua, admin_console.lua
   - common.lua, vault.lua, network.lua, auth.lua,
