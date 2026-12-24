@@ -18,3 +18,8 @@ Limitations: shared network secret across devices, copyable floppy card IDs, wea
 Daily limits use UTC calendar days and count outgoing customer transfers or shop payments. Configure `limits.daily_transfer` and `limits.daily_payment` in `settings.local.lua`; zero or omission disables the corresponding limit. The current controls are per-account aggregate limits, not per-card or per-customer identity limits.
 
 Idempotency protection is transaction-ledger based: once a mutation has committed with a request ID, a repeat using that same sender/request ID is rejected. This does not provide a retry receipt or replace end-to-end reconciliation. Keep backups and inspect transaction history if a terminal reports an uncertain result.
+
+
+## Device installation
+
+On first installation, `install.lua` prompts for the local device role (server, banker, shop, or ATM) and the central server computer ID. It stores this selection in `device.local.lua`, which is preserved by future updates. The central server still requires each client computer ID to be explicitly registered in its trusted `settings.lua` / `settings.local.lua` computer allowlist before privileged requests are accepted.
