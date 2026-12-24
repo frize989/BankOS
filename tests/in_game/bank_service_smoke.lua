@@ -7,7 +7,7 @@ local BankService = dofile("/lib/bank_service.lua")
 local path = "/data/bank_service_smoke.journal"
 if fs.exists(path) then error("test journal already exists; refusing to overwrite it") end
 
-local db = assert(Database.open({ crypto = Crypto, path = path }))
+local db = assert(Database.open({ crypto = Crypto, path = path, create = true }))
 local ledger = Ledger.new({
     database = db, crypto = Crypto, installationId = "service-smoke",
     clock = function() return 1700000000000 end,
