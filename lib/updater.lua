@@ -83,6 +83,8 @@ local function validPath(path)
     if type(path) ~= "string" or #path < 3 or #path > 180 then return false end
     if path:sub(1, 1) == "/" or path:find("\\", 1, true) or path:find(":", 1, true) then return false end
     if path:find("..", 1, true) or path:find("//", 1, true) then return false end
+    if path == "lib/updater.lua" then return false end
+    if path == "nova.lua" then return true end
     if path:match("^lib/") or path:match("^src/") or path:match("^vendor/ccryptolib/") then
         return path:match("%.lua$") ~= nil or path:match("^vendor/ccryptolib/LICENSE$") ~= nil
     end
@@ -137,13 +139,17 @@ local function rollback()
             if fs.exists(target) then fs.delete(target) end
         end
     end
+    if journal.old_state then
+        local stateOk, stateError = saveState(journal.old_state)
+        if not stateOk then return nil, "could not restore update state: " .. tostring(stateError) end
+    end
     fs.delete(JOURNAL_PATH)
     if fs.exists(STAGE_ROOT) then fs.delete(STAGE_ROOT) end
     if fs.exists(BACKUP_ROOT) then fs.delete(BACKUP_ROOT) end
     return true
 end
 
-local function applyFiles(manifest, tag)
+local function applyFiles(manifest, tag, oldState)
     local plan = {}
     for _, item in ipairs(manifest.files) do
         plan[#plan + 1] = {
@@ -151,10 +157,13 @@ local function applyFiles(manifest, tag)
             had_old = fs.exists("/" .. item.path),
         }
     end
-    if fs.exists("/.update") then fs.delete("/.update") end
-    fs.makeDir(STAGE_ROOT)
+    if fs.exists(BACKUP_ROOT) then fs.delete(BACKUP_ROOT) end
     fs.makeDir(BACKUP_ROOT)
-    local ok, err = writeAll(JOURNAL_PATH, jsonEncode({ tag = tag, files = plan }))
+    local ok, err = writeAll(JOURNAL_PATH, jsonEncode({
+        tag = tag,
+        files = plan,
+        old_state = oldState,
+    }))
     if not ok then return nil, err end
 
     for _, item in ipairs(manifest.files) do
@@ -170,6 +179,13 @@ local function applyFiles(manifest, tag)
         end
         fs.move(staged, target)
     end
+
+    local stateOk, stateError = saveState({
+        sequence = manifest.sequence,
+        version = manifest.version,
+        tag = tag,
+    })
+    if not stateOk then return nil, "could not persist update state: " .. tostring(stateError) end
 
     fs.delete(JOURNAL_PATH)
     if fs.exists("/.update") then fs.delete("/.update") end
@@ -273,19 +289,12 @@ function Updater.run()
         end
     end
 
-    local applied, applyError = applyFiles(manifest, tag)
+    local applied, applyError = applyFiles(manifest, tag, state)
     if not applied then
         local restored, restoreError = rollback()
         if not restored then return nil, "update failed and rollback failed: " .. tostring(restoreError) end
         return nil, "update installation failed: " .. tostring(applyError)
     end
-
-    local stateOk, stateWriteError = saveState({
-        sequence = manifest.sequence,
-        version = manifest.version,
-        tag = tag,
-    })
-    if not stateOk then return nil, "update installed but state write failed: " .. tostring(stateWriteError) end
     return true, "updated to " .. manifest.version
 end
 
