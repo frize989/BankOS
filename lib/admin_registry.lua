@@ -179,4 +179,14 @@ function Registry:revoke(actor, adminId, reason)
     return true
 end
 
+function Registry:handleCommand(operation, params, actor)
+    if type(params) ~= "table" then return nil, "invalid administrator command parameters" end
+    if operation == "admin.credential.grant" then
+        return self:grant(actor, params.admin_id, params.public_key, params.permissions)
+    elseif operation == "admin.credential.revoke" then
+        return self:revoke(actor, params.admin_id, params.reason)
+    end
+    return nil, "unsupported administrator registry operation"
+end
+
 return Registry
