@@ -1,0 +1,11 @@
+CCryptoLib upstream source snapshot
+
+Repository: https://github.com/migeyel/ccryptolib
+Pinned commit: 14489aa1ec408f8a07e1292be5ef91dfe8567c74
+Commit status reported by GitHub: unsigned
+License: MIT (see LICENSE)
+Imported into BankOS under vendor/ccryptolib/.
+
+Do not update this snapshot from a moving branch. Any change requires a new immutable pin, source review, license review, vector tests, and CC:Tweaked runtime validation.
+
+BankOS currently uses the upstream ChaCha20-Poly1305 AEAD and SHA-256/PBKDF2 modules. BankOS does not call the upstream random module or its timing-based entropy fallback. Entropy, Ed25519, X25519, SHA-256, and HMAC are obtained directly from the Classic Peripherals Cryptographic Accelerator.
