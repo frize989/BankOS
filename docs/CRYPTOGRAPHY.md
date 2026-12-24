@@ -52,3 +52,7 @@ Rotation is versioned and staged:
 6. retire old key only after a documented recovery window.
 
 A lost administrator private key must not be reconstructed from a server-side plaintext copy. Recovery requires a separately provisioned recovery credential and a documented owner-controlled procedure.
+
+## Current provider decision
+
+See `docs/CRYPTO_PROVIDER_AUDIT.md`. BankOS vendors a pinned CCryptoLib snapshot for ChaCha20-Poly1305 and PBKDF2, and uses the Classic Peripherals Cryptographic Accelerator for secure random bytes, Ed25519, X25519, SHA-256, and HMAC-SHA-256. HKDF is implemented in the adapter using the accelerator HMAC API. The adapter does not use CCryptoLib's timing-seeded random fallback. Production mode fails closed if the accelerator is unavailable. PBKDF2-HMAC-SHA-256 is a documented deviation from Argon2id and requires in-game performance/security review.
