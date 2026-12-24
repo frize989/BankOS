@@ -31,9 +31,7 @@ local function findAccelerator()
     end
 
     for _, name in ipairs(peripheral.getNames()) do
-        local types = { peripheral.getType(name) }
-        for _, peripheralType in ipairs(types) do
-            if peripheralType == "cryptographic_accelerator" then
+        if peripheral.hasType and peripheral.hasType(name, "cryptographic_accelerator") then
                 local methods = peripheral.getMethods(name) or {}
                 local available = {}
                 for _, method in ipairs(methods) do
@@ -50,7 +48,6 @@ local function findAccelerator()
                 if #missing == 0 then
                     return name, available
                 end
-            end
         end
     end
 
