@@ -16,7 +16,7 @@ assert(manager:register("test_worker", {
     end,
     onStop = function() calls.stopped = calls.stopped + 1 end,
 }))
-assert(manager:register("updater", {
+assert(manager:register("critical_worker", {
     critical = true,
     start = function() return function() end end,
 }))
@@ -25,7 +25,7 @@ assert(manager:dispatch("test_value", 42) == 1)
 assert(manager:status("test_worker").state == "running")
 assert(manager:stop("test_worker", "test complete"))
 assert(calls.started == 1 and calls.events == 1 and calls.stopped == 1)
-local blocked, reason = manager:stop("updater")
+local blocked, reason = manager:stop("critical_worker")
 assert(not blocked and reason:find("critical"))
 assert(manager:restart("test_worker"))
 assert(calls.started == 2)
