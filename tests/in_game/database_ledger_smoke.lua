@@ -13,25 +13,17 @@ local ledger = Ledger.new({
 })
 assert(ledger:createAccount("account_a", "customer_a"))
 assert(ledger:createAccount("account_b", "customer_b"))
+assert(ledger:createAccount("treasury", "bank_system"))
 local a0 = assert(ledger:getBalance("account_a"))
 local b0 = assert(ledger:getBalance("account_b"))
 assert(a0.balance == 0 and b0.balance == 0)
 
--- Seed test funds with a separate balanced transaction journal record.
+-- Seed test funds from the treasury. This fixture is not a production mint API.
 assert(db:commit({
     { op = "put", table = "transactions", key = "test-funding-001", value = {
         id = "test-funding-001", entries = {
-            { account_id = "account_a", delta = -0 },
-            { account_id = "account_b", delta = 0 },
-        }, created_at = 1700000000000,
-    } },
-}, { type = "test_fixture" }))
--- The test fixture below uses a direct journal entry to credit account A.
-assert(db:commit({
-    { op = "put", table = "transactions", key = "test-mint-001", value = {
-        id = "test-mint-001", entries = {
             { account_id = "account_a", delta = 1000 },
-            { account_id = "account_b", delta = -1000 },
+            { account_id = "treasury", delta = -1000 },
         }, created_at = 1700000000001,
     } },
 }, { type = "test_fixture_only" }))
@@ -42,7 +34,7 @@ local receipt = assert(ledger:transfer({
 }))
 assert(receipt.status == "committed")
 assert(ledger:getBalance("account_a").balance == 725)
-assert(ledger:getBalance("account_b").balance == -725)
+assert(ledger:getBalance("account_b").balance == 275)
 
 local duplicate, duplicateStatus = ledger:transfer({
     request_id = "request-0001", from_account = "account_a",
@@ -69,6 +61,6 @@ local recoveredLedger = Ledger.new({
     clock = function() return 1700000000000 end,
 })
 assert(recoveredLedger:getBalance("account_a").balance == 725)
-assert(recoveredLedger:getBalance("account_b").balance == -725)
+assert(recoveredLedger:getBalance("account_b").balance == 275)
 fs.delete(path)
 print("Database and ledger smoke tests passed.")
