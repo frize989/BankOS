@@ -42,7 +42,7 @@ The early ledger implementation is in `lib/ledger.lua`. Transfers use integer Ma
 
 ## Current journal implementation
 
-An early append-only implementation is committed in `lib/database.lua`. A missing journal is not initialized automatically: first installation must explicitly pass `create = true`; ordinary boots must omit it and fail closed if the journal is missing.
+An early append-only implementation is committed in `lib/database.lua`. A missing journal is not initialized automatically: first installation must explicitly pass `create = true`; this writes an initialization marker. Ordinary boots must omit it and fail closed if the journal is missing. An existing zero-byte journal is treated as possible truncation/interrupted initialization and opens read-only.
 
 Implementation details:
 - Canonical JSON records are appended as one journal line.
