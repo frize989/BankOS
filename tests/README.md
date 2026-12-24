@@ -1,0 +1,24 @@
+# In-Game Smoke Tests
+
+Run these tests only on a disposable CC:Tweaked computer with the repository installed at the root. Do not run them against a live banking installation or production data.
+
+Run each test individually from the computer terminal:
+
+```text
+lua tests/in_game/crypto_smoke.lua
+lua tests/in_game/updater_recovery_smoke.lua
+lua tests/in_game/supervisor_smoke.lua
+lua tests/in_game/admin_registry_smoke.lua
+lua tests/in_game/admin_verify_smoke.lua
+lua tests/in_game/admin_dispatch_smoke.lua
+lua tests/in_game/database_ledger_smoke.lua
+lua tests/in_game/database_corruption_smoke.lua
+lua tests/in_game/bank_service_smoke.lua
+lua tests/in_game/device_registry_smoke.lua
+```
+
+The tests use temporary files under `/data` and remove them after successful completion. If a fixture path already exists, the test should refuse to overwrite it. If a test fails midway, inspect and preserve the fixture before rerunning.
+
+The RFC Ed25519/X25519 test-vector keys and signatures in tests are public test material only. Never reuse them for an actual installation.
+
+These scripts are committed test fixtures, not evidence that the tests have been executed. Record the Minecraft version, CC:Tweaked version, result, and any runtime errors when performing real in-game validation.
