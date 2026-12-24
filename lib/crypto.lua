@@ -12,6 +12,7 @@ local ready = false
 
 local REQUIRED_METHODS = {
     "randomBytes",
+    "generatePrivateKey",
     "sha256",
     "hmacSha256",
     "derivePublicKey",
@@ -223,10 +224,11 @@ function Crypto.hkdf(ikm, salt, info, outputLength)
 end
 
 function Crypto.ed25519KeyPair()
-    local secret, err = Crypto.randomBytes(32)
-    if not secret then return nil, err end
-    local public, callError = acceleratorCall("derivePublicKey", secret)
-    if not public then return fail(callError) end
+    local secret, callError = acceleratorCall("generatePrivateKey")
+    if not secret then return fail(callError) end
+    if type(secret) ~= "string" or #secret ~= 32 then return fail("Invalid Ed25519 private key length") end
+    local public, publicError = acceleratorCall("derivePublicKey", secret)
+    if not public then return fail(publicError) end
     return { publicKey = public, privateKey = secret }
 end
 
@@ -255,10 +257,11 @@ function Crypto.ed25519Verify(publicKey, message, signature)
 end
 
 function Crypto.x25519KeyPair()
-    local secret, err = Crypto.randomBytes(32)
-    if not secret then return nil, err end
-    local public, callError = acceleratorCall("deriveEcdhPublicKey", secret)
-    if not public then return fail(callError) end
+    local secret, callError = acceleratorCall("generatePrivateKey")
+    if not secret then return fail(callError) end
+    if type(secret) ~= "string" or #secret ~= 32 then return fail("Invalid X25519 private key length") end
+    local public, publicError = acceleratorCall("deriveEcdhPublicKey", secret)
+    if not public then return fail(publicError) end
     return { publicKey = public, privateKey = secret }
 end
 
