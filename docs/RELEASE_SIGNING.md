@@ -17,10 +17,10 @@ The command prints the raw 32-byte Ed25519 public key as 64 hex characters. Copy
 Build `release/manifest.json` from an explicit file list (the builder calculates exact byte sizes and SHA-256 hashes):
 
 ```powershell
-python tools/build_manifest.py --tag v0.2.0 --version 0.2.0 --sequence 2 --files lib/crypto.lua lib/updater.lua lib/advanced_peripherals.lua nova.lua
+python tools/build_manifest.py --tag v0.2.0 --version 0.2.0 --sequence 2 --files lib/crypto.lua lib/advanced_peripherals.lua vendor/ccryptolib/LICENSE vendor/ccryptolib/ccryptolib/aead.lua vendor/ccryptolib/ccryptolib/blake3.lua vendor/ccryptolib/ccryptolib/chacha20.lua vendor/ccryptolib/ccryptolib/config.lua vendor/ccryptolib/ccryptolib/ed25519.lua vendor/ccryptolib/ccryptolib/poly1305.lua vendor/ccryptolib/ccryptolib/random.lua vendor/ccryptolib/ccryptolib/sha256.lua vendor/ccryptolib/ccryptolib/util.lua vendor/ccryptolib/ccryptolib/x25519.lua vendor/ccryptolib/ccryptolib/x25519c.lua vendor/ccryptolib/ccryptolib/internal/curve25519.lua vendor/ccryptolib/ccryptolib/internal/edwards25519.lua vendor/ccryptolib/ccryptolib/internal/fp.lua vendor/ccryptolib/ccryptolib/internal/fq.lua vendor/ccryptolib/ccryptolib/internal/hw.lua vendor/ccryptolib/ccryptolib/internal/mp.lua vendor/ccryptolib/ccryptolib/internal/packing.lua vendor/ccryptolib/ccryptolib/internal/sha512.lua vendor/ccryptolib/ccryptolib/internal/util.lua
 ```
 
-Replace the example tag/version/sequence and include every runtime dependency required by that release. Its `tag` must exactly match the GitHub release tag, and `sequence` must increase for every release.
+Replace the example tag/version/sequence. This example includes the software crypto dependency tree. Do not list startup.lua, settings.lua, or lib/updater.lua: those are installed manually and are not ordinary application update targets. Its `tag` must exactly match the GitHub release tag, and `sequence` must increase for every release.
 
 Run:
 
