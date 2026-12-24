@@ -1,0 +1,161 @@
+-- NOVA Bank ledger prototype.
+-- Call only from an authenticated, permission-checked central server service.
+local Ledger = {}
+Ledger.__index = Ledger
+
+local function validId(value, limit)
+    return type(value) == "string" and #value > 0 and #value <= limit
+        and value:match("^[%w_%-]+$") ~= nil
+end
+
+local function hex(value)
+    return (value:gsub(".", function(c) return string.format("%02x", string.byte(c)) end))
+end
+
+function Ledger.new(options)
+    options = options or {}
+    assert(type(options.database) == "table", "database required")
+    assert(type(options.crypto) == "table", "crypto adapter required")
+    local self = setmetatable({}, Ledger)
+    self.db = options.database
+    self.crypto = options.crypto
+    self.installationId = options.installationId or "unconfigured"
+    self.maxTransfer = options.maxTransfer or 1000000000
+    self.clock = options.clock or function() return os.epoch("utc") end
+    return self
+end
+
+function Ledger:createAccount(accountId, ownerId, currency)
+    if not validId(accountId, 48) or not validId(ownerId, 64) then return nil, "invalid account or owner ID" end
+    currency = currency or "MARK"
+    if not validId(currency, 12) then return nil, "invalid currency code" end
+    if self.db:isReadOnly() then return nil, "database is read-only" end
+    if self.db:get("accounts", accountId) then return nil, "account already exists" end
+    local result, err = self.db:commit({
+        { op = "put", table = "accounts", key = accountId, value = {
+            id = accountId, owner_id = ownerId, currency = currency,
+            status = "active", opened_at = self.clock(),
+        } },
+    }, { type = "account_open", account_id = accountId })
+    if not result then return nil, err end
+    return { account_id = accountId, owner_id = ownerId, currency = currency, status = "active" }
+end
+
+function Ledger:getBalance(accountId)
+    if not validId(accountId, 48) then return nil, "invalid account ID" end
+    local account, accountError = self.db:get("accounts", accountId)
+    if not account then return nil, accountError or "account not found" end
+    local transactions, scanError = self.db:scan("transactions")
+    if not transactions then return nil, scanError end
+    local balance = 0
+    for _, item in ipairs(transactions) do
+        for _, entry in ipairs(item.value.entries or {}) do
+            if entry.account_id == accountId then balance = balance + entry.delta end
+        end
+    end
+    return { account_id = accountId, balance = balance, currency = account.currency, status = account.status }
+end
+
+function Ledger:transfer(request)
+    if type(request) ~= "table" then return nil, "invalid transfer request" end
+    local requestId = request.request_id
+    local fromId, toId, amount = request.from_account, request.to_account, request.amount
+    if not validId(requestId, 96) then return nil, "invalid request ID" end
+    if not validId(fromId, 48) or not validId(toId, 48) or fromId == toId then return nil, "invalid account pair" end
+    if type(amount) ~= "number" or amount % 1 ~= 0 or amount < 1 or amount > self.maxTransfer then
+        return nil, "amount must be a positive whole number of Marks within the configured limit"
+    end
+    if self.db:isReadOnly() then return nil, "database is read-only" end
+
+    local payload = {
+        installation_id = self.installationId,
+        from_account = fromId,
+        to_account = toId,
+        amount = amount,
+        currency = request.currency or "MARK",
+    }
+    local payloadJson = Ledger.canonicalJSON(payload)
+    local payloadDigest = hex(self.crypto.sha256(payloadJson))
+    local existing = self.db:get("idempotency", requestId)
+    if existing then
+        if existing.payload_digest ~= payloadDigest then return nil, "idempotency conflict: request ID was used with different data" end
+        return existing.receipt, "duplicate"
+    end
+
+    local fromAccount = self.db:get("accounts", fromId)
+    local toAccount = self.db:get("accounts", toId)
+    if not fromAccount or not toAccount then return nil, "account not found" end
+    if fromAccount.status ~= "active" or toAccount.status ~= "active" then return nil, "account is not active" end
+    if fromAccount.currency ~= payload.currency or toAccount.currency ~= payload.currency then return nil, "currency mismatch" end
+
+    local fromBalance, balanceError = self:getBalance(fromId)
+    if not fromBalance then return nil, balanceError end
+    if fromBalance.balance < amount then return nil, "insufficient funds" end
+
+    local transactionId = hex(self.crypto.sha256(
+        "NOVA-LEDGER-TRANSACTION-V1\n" .. self.installationId .. "\n" .. requestId .. "\n" .. payloadDigest
+    ))
+    local receipt = {
+        transaction_id = transactionId,
+        request_id = requestId,
+        from_account = fromId,
+        to_account = toId,
+        amount = amount,
+        currency = payload.currency,
+        status = "committed",
+    }
+    local transaction = {
+        id = transactionId,
+        request_id = requestId,
+        payload_digest = payloadDigest,
+        entries = {
+            { account_id = fromId, delta = -amount },
+            { account_id = toId, delta = amount },
+        },
+        amount = amount,
+        currency = payload.currency,
+        created_at = self.clock(),
+    }
+    local committed, commitError = self.db:commit({
+        { op = "put", table = "transactions", key = transactionId, value = transaction },
+        { op = "put", table = "idempotency", key = requestId, value = {
+            payload_digest = payloadDigest,
+            transaction_id = transactionId,
+            receipt = receipt,
+        } },
+    }, { type = "transfer", request_id = requestId, transaction_id = transactionId })
+    if not committed then return nil, commitError end
+    return receipt
+end
+
+function Ledger:getAccount(accountId)
+    return self.db:get("accounts", accountId)
+end
+
+function Ledger:listTransactions(accountId, limit)
+    if not validId(accountId, 48) then return nil, "invalid account ID" end
+    limit = limit or 50
+    if type(limit) ~= "number" or limit % 1 ~= 0 or limit < 1 or limit > 200 then
+        return nil, "limit must be between 1 and 200"
+    end
+    local rows, err = self.db:scan("transactions")
+    if not rows then return nil, err end
+    local result = {}
+    for _, row in ipairs(rows) do
+        local tx = row.value
+        local matches = false
+        for _, entry in ipairs(tx.entries or {}) do
+            if entry.account_id == accountId then matches = true; break end
+        end
+        if matches then result[#result + 1] = tx end
+    end
+    table.sort(result, function(a, b)
+        if a.created_at == b.created_at then return a.id < b.id end
+        return a.created_at > b.created_at
+    end)
+    while #result > limit do table.remove(result) end
+    return result
+end
+
+Ledger.canonicalJSON = function(value) return require("database").canonicalJSON(value) end
+return Ledger
