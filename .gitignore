@@ -1,6 +1,7 @@
 # Runtime state and secrets must never be committed.
 data/
 keys/
+device-keys/
 backups/
 *.key
 *.pem
@@ -9,6 +10,8 @@ backups/
 *.backup
 *.journal
 *.secret
+*.enrollment.json
+enrollment*.json
 *.pin
 *.log
 settings.local.lua
