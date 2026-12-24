@@ -58,4 +58,12 @@ The updater/bootloader and recovery path must not be remotely killable by ordina
 - nova admin session terminate <id>
 - nova admin shutdown
 
-These commands are design targets, not implemented commands yet.
+The first implementation layer is now present:
+- `lib/admin_registry.lua`: local primary-key bootstrap, delegated administrator grants, and delegated revocation.
+- `lib/admin.lua`: Ed25519 command verification, operation allowlist, permission checks, expiry checks, and persistent replay-ID consumption.
+- `lib/admin_dispatch.lua`: dispatches authorized process operations to the cooperative supervisor and supports fail-closed callback hooks for other services.
+- `lib/supervisor.lua`: starts, stops, restarts, lists, and detaches BankOS event handlers.
+
+Implemented process command operations are `process.list`, `process.status`, `process.stop`, `process.force_stop`, and `process.restart`. Destructive commands require a configured confirmation verifier. Callback-backed device/session/system/admin operations are not active until their server-side handlers are wired in.
+
+The command names above are internal operation identifiers, not a finished chat command parser or user interface.
