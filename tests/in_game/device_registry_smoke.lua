@@ -22,7 +22,7 @@ local request = {
     computer_id = "42",
     software_version = "smoke",
     provisioning_id = "offline-provision-001",
-    signature = "REPLACE_WITH_VECTOR_SIGNATURE",
+    signature = "93b4d3057507d8b4e365b698855a1076c0e11704468c3ddf79e57aa9b11242203eceecc44cb4925650c7da4cac461266563cda4a8167b86b6ff3240ed4ea8f0a",
 }
 local submitted = assert(registry:submitEnrollment(request))
 assert(submitted.status == "pending" and submitted.duplicate == false)
