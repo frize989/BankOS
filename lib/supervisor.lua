@@ -15,6 +15,8 @@ end
 local function audit(path, event)
     if not path then return end
     local ok, err = pcall(function()
+        local parent = fs.getDir(path)
+        if parent ~= "" and not fs.exists(parent) then fs.makeDir(parent) end
         local h = fs.open(path, "a")
         if not h then error("cannot open audit log") end
         h.writeLine(textutils.serializeJSON(event))
