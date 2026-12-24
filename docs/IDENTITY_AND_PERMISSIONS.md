@@ -1,0 +1,79 @@
+# Identity, Enrollment, NOVA ADMIN Lifecycle, and Permissions
+
+## Identity domains
+BankOS keeps these identities separate:
+- Device identity: identifies one computer and proves possession of its device credential.
+- Customer identity: NOVA ID, used for customer-facing banking.
+- Banker identity: staff account with explicit permissions.
+- Administrator identity: signed administrative authority.
+- Session identity: short-lived authenticated connection state.
+
+A computer ID, device name, role string, or floppy label is never an authentication credential.
+
+## Device provisioning lifecycle
+UNPROVISIONED -> ENROLLMENT_PENDING -> REGISTERED -> ACTIVE
+                                      -> DISABLED
+                                      -> REVOKED
+
+1. Installer creates a random installation-local device identifier and an enrollment request.
+2. Device generates/imports its own identity key only through the approved crypto provider.
+3. Installer records role as a requested role, not an authorized role.
+4. Device contacts the configured server and submits its enrollment request.
+5. Server marks it pending and grants no financial or administrative permissions.
+6. NOVA ADMIN reviews device ID, requested role, computer ID, software version, and enrollment challenge.
+7. Administrator approves or rejects the exact request.
+8. Server registers the public identity, assigned role, server association, and policy.
+9. Device performs authenticated handshake and receives only its assigned capabilities.
+10. Revocation invalidates sessions and rejects future requests. Re-enrollment requires a fresh approval.
+
+Copying a device data folder must not create a second trusted device. If a private credential is copied, treat the original identity as compromised and revoke it.
+
+## NOVA ADMIN lifecycle
+1. Create: initialize the first administrator through a local, owner-controlled bootstrap ceremony while the server is in an uninitialized administrative state.
+2. Provision: generate/import the private signing credential using an approved cryptographic provider; display the public fingerprint for verification.
+3. Pin: register the public key and administrator ID on the central server. The private key is not uploaded.
+4. Login: server issues a fresh challenge; the credential signs a transcript bound to installation ID, server identity, challenge, and protocol version.
+5. Session: server creates a short-lived admin session with explicit scope and expiry.
+6. Operate: each privileged command is separately signed and checked for permission, freshness, target, and confirmation.
+7. Logout/expiry: invalidate the session and its outstanding command tokens.
+8. Rotate: enroll a replacement public key, verify access, then retire the previous key after a recovery window.
+9. Revoke: mark the administrator credential revoked and invalidate sessions.
+10. Recover: use a separately provisioned recovery credential and documented owner-controlled procedure. The server must not keep a plaintext copy of the primary private key.
+
+## Permission model
+
+Authorization is server-side and deny-by-default. Permissions are named capabilities, not client-side menu visibility.
+
+| Role | Default scope |
+|---|---|
+| Customer | Own accounts, own cards, own transfers and history |
+| Banker | Customer service and explicitly granted cash/account operations |
+| Merchant | Payment requests and own merchant history |
+| ATM | Customer-facing requests; no direct ledger write |
+| Shop Terminal | Merchant payment requests; no direct ledger write |
+| Backup Server | Receive/store backup artifacts; restore only if separately granted |
+| Monitoring | Read health and permitted metrics |
+| Delegated Administrator | Explicitly granted administrative capabilities |
+| Primary NOVA ADMIN | Full installation administration, subject to server verification and audit |
+
+Example capabilities:
+- device.read, device.enroll.approve, device.disable, device.revoke
+- customer.read, customer.create, customer.disable, customer.restore
+- account.read, account.open, account.freeze, account.adjust
+- transaction.read, transaction.refund.authorize, transaction.report
+- banker.manage, merchant.manage, card.issue, card.revoke
+- backup.create, backup.read, backup.restore
+- config.read, config.change, software.update
+- process.read, process.stop, process.force_stop, process.restart
+- system.shutdown, admin.credential.rotate, admin.credential.revoke
+
+Primary authority is represented by a server-recognized administrator identity and policy, not by a client-supplied boolean or role name. Every grant, revoke, and use of privileged capability is audited. No delegated administrator may grant themselves additional capabilities.
+
+## Destructive action flow
+1. Client requests operation and target.
+2. Server checks permission and returns a preview describing exact effects.
+3. Client displays the preview and asks for explicit confirmation.
+4. Client submits a short-lived confirmation token bound to the exact operation, target, and request ID.
+5. Server rechecks session, permission, target state, and token before execution.
+6. Server records result and audit event.
+7. High-impact actions may require a second distinct administrator approval.
