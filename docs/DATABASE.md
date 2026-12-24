@@ -31,6 +31,8 @@ RECEIVED -> VALIDATED -> PREPARED -> COMMITTED
 A crash after PREPARED is resolved by journal recovery. Recovery must determine whether the complete commit was durable and either finish it exactly once or safely abort it. It must never guess or create money.
 
 ## Atomicity and idempotency
+
+The early ledger implementation is in `lib/ledger.lua`. Transfers use integer Marks, balanced debit/credit entries, a deterministic transaction ID, and a request-ID idempotency record. The transaction, idempotency result, and audit event are written in one journal record. A duplicate request with the same payload returns the original receipt; a changed payload under the same request ID is rejected.
 - Persist request_id and canonical payload digest before mutation.
 - Unique constraint on request_id prevents duplicate application.
 - Write journal intent, ledger entries, account state, and final outcome with a recoverable commit protocol.
@@ -38,8 +40,19 @@ A crash after PREPARED is resolved by journal recovery. Recovery must determine 
 - Repeating same request_id with a different digest is rejected.
 - No client has a direct database mutation API.
 
-## Persistence
-CC:Tweaked filesystem APIs do not provide a general transactional database. The implementation must use a journaled file format with explicit versioning, checksums/authentication, temporary files, flush/close discipline, atomic rename where supported, and startup recovery. The exact guarantees of rename and write durability must be tested in the target mod version.
+## Current journal implementation
+
+An early append-only implementation is committed in `lib/database.lua`:
+- Canonical JSON records are appended as one journal line.
+- Each record carries a monotonically increasing sequence and previous-record hash.
+- SHA-256 hashes detect accidental modification, truncation, or broken record ordering.
+- One journal record can apply multiple key-value operations together, which is used for ledger transaction, idempotency, and audit-event writes.
+- Startup replays records in sequence. A malformed record, invalid hash, or broken chain opens the database read-only and preserves the journal for recovery.
+- Writes are rejected after uncertain append outcomes or recovery errors.
+
+This hash chain is not a keyed MAC or signature. Anyone able to rewrite the complete journal can recompute it. It is not tamper-proof storage.
+
+The current implementation has no snapshot compaction, bounded journal growth, backup restore, schema migration, authenticated encryption, or proven power-loss durability. CC:Tweaked filesystem APIs do not provide a general transactional database. The exact guarantees of append/close and filesystem behavior must be tested in the target mod version before production use.
 
 Never replace a corrupt or missing database with an empty database automatically. Enter recovery mode and preserve all evidence.
 
