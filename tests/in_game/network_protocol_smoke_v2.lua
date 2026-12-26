@@ -15,7 +15,11 @@ local bobPrivate = fromHex("5dab087e624a8a4b79e17f8b83800ee66" .. "f3bb1292618b6
 local bobPublic = "de9edb7d7b7dc1b4d35b61c2ece435373f8343c85b78674dadfc7e146f882b4f"
 local deviceId = "dev-network-smoke"
 
-local state = {}
+local state = {
+    network_device_counters = {
+        ["dev-network-smoke"] = { last_client_counter = 0, server_counter = 0 },
+    },
+}
 local database = {}
 function database:get(tableName, key)
     local bucket = state[tableName]
