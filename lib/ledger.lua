@@ -152,6 +152,37 @@ function Ledger:getAccount(accountId)
     return self.db:get("accounts", accountId)
 end
 
+
+function Ledger:getRequestStatus(accountId, requestId)
+    if not validId(accountId, 48) or not validId(requestId, 96) then
+        return nil, "invalid account or request ID"
+    end
+    local readOnly, recoveryError = self.db:isReadOnly()
+    if readOnly then
+        return {
+            status = "indeterminate",
+            reason = tostring(recoveryError or "database is in read-only recovery mode"),
+            request_id = requestId,
+        }
+    end
+    local existing, lookupError = self.db:get("idempotency", requestId)
+    if not existing then
+        return { status = "not_found", request_id = requestId }, lookupError
+    end
+    if type(existing.receipt) ~= "table" then
+        return nil, "stored idempotency receipt is malformed"
+    end
+    local receipt = existing.receipt
+    if receipt.from_account ~= accountId and receipt.to_account ~= accountId then
+        return nil, "request is not associated with this account"
+    end
+    return {
+        status = "committed",
+        request_id = requestId,
+        receipt = receipt,
+    }
+end
+
 function Ledger:listTransactions(accountId, limit)
     if not validId(accountId, 48) then return nil, "invalid account ID" end
     limit = limit or 50
