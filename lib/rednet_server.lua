@@ -5,12 +5,13 @@ RednetServer.__index = RednetServer
 
 local PROTOCOL = "bankos_secure_v1"
 
-local function isModemType(value)
-    if value == "modem" then return true end
-    if type(value) == "table" then
-        for _, peripheralType in ipairs(value) do
-            if peripheralType == "modem" then return true end
-        end
+local function hasModem(side)
+    if type(peripheral.hasType) == "function" then
+        return peripheral.hasType(side, "modem")
+    end
+    local types = { peripheral.getType(side) }
+    for _, peripheralType in ipairs(types) do
+        if peripheralType == "modem" then return true end
     end
     return false
 end
@@ -54,7 +55,7 @@ function RednetServer:openModems()
     end
     local opened = 0
     for _, side in ipairs(peripheral.getNames()) do
-        if isModemType(peripheral.getType(side)) then
+        if hasModem(side) then
             local alreadyOpen = type(rednet.isOpen) == "function" and rednet.isOpen(side)
             if not alreadyOpen then
                 local ok, err = pcall(rednet.open, side)
