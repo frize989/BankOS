@@ -86,8 +86,12 @@ function Authorization:authorize(principal, permission, request)
             return false, "valid account_id and owner_id required"
         end
         local owner = self.db:get("users", request.owner_id)
-        if not owner or owner.status ~= "active" or owner.role ~= "customer" then
-            return false, "account owner must be an active customer"
+        if not owner or owner.status ~= "active" or owner.role ~= "customer"
+            or owner.installation_id ~= self.auth.installationId then
+            return false, "account owner must be an active customer in this installation"
+        end
+        if request.currency ~= nil and request.currency ~= "MARK" then
+            return false, "only MARK accounts are enabled"
         end
         return true
     end
