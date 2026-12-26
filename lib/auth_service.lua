@@ -208,6 +208,7 @@ function Auth:begin(device, request)
         user_id = user.user_id,
         device_id = device.device_id,
         network_session_id = device.session_id,
+        user_role = user.role,
         challenge_counter = counter,
         expires_at = expiresAt,
     }
@@ -217,6 +218,7 @@ function Auth:begin(device, request)
         protocol = Auth.PROTOCOL,
         installation_id = self.installationId,
         user_id = user.user_id,
+        user_role = user.role,
         device_id = device.device_id,
         network_session_id = device.session_id,
         challenge_id = challengeId,
@@ -233,6 +235,7 @@ function Auth:begin(device, request)
         device_role = device.device_role,
         network_session_id = device.session_id,
         user_auth_epoch = user.auth_epoch,
+        user_role = user.role,
         expires_at = expiresAt,
         auth_message = authMessage,
     }
@@ -278,9 +281,14 @@ function Auth:finish(device, request)
         or user.installation_id ~= self.installationId
         or type(user.auth_epoch) ~= "number" or user.auth_epoch < 1
         or user.auth_epoch % 1 ~= 0 or user.auth_epoch ~= challenge.user_auth_epoch
+        or user.role ~= challenge.user_role
         or type(user.failed_attempts) ~= "number" or user.failed_attempts < 0
         or user.failed_attempts >= MAX_FAILURES or user.failed_attempts % 1 ~= 0 then
         return nil, "authentication credential changed; start again"
+    end
+    if type(challenge.expires_at) ~= "number" or challenge.expires_at < 0
+        or challenge.expires_at % 1 ~= 0 then
+        return nil, "authentication challenge expiry is malformed; maintenance required"
     end
     if challenge.expires_at <= self.clock() then
         local deleted, deleteError = self.db:commit({
@@ -289,8 +297,16 @@ function Auth:finish(device, request)
         if not deleted then return nil, deleteError end
         return nil, "authentication challenge expired"
     end
-    if type(challenge.expires_at) ~= "number" or challenge.expires_at < 0 then
-        return nil, "authentication challenge expiry is malformed; maintenance required"
+    if type(user.locked_until) ~= "number" or user.locked_until < 0
+        or user.locked_until % 1 ~= 0 then
+        return nil, "user lockout state is malformed; administrator recovery required"
+    end
+    if user.locked_until > self.clock() then
+        local deleted, deleteError = self.db:commit({
+            { op = "delete", table = "auth_challenges", key = device.session_id },
+        }, { type = "auth_challenge_locked", user_id = user.user_id })
+        if not deleted then return nil, deleteError end
+        return nil, "authentication temporarily locked"
     end
     local suppliedProof = fromHex(request.proof, 32)
     if not suppliedProof then return nil, "authentication proof encoding rejected" end
