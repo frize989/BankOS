@@ -203,6 +203,7 @@ function Protocol.newClient(options)
     self.devicePrivateKey = options.devicePrivateKey
     self.serverPublicKey = options.serverPublicKey
     self.counterStore = options.counterStore
+    self.clock = options.clock or function() return os.epoch("utc") end
     self.pending = nil
     self.session = nil
     return self
@@ -247,6 +248,14 @@ function Client:finish(welcome)
         self.pending = nil
         return nil, "invalid server welcome"
     end
+    for key in pairs(welcome) do
+        if key ~= "protocol" and key ~= "type" and key ~= "installation_id"
+            and key ~= "device_id" and key ~= "client_counter" and key ~= "server_counter"
+            and key ~= "expires_at" and key ~= "session_id" and key ~= "proof" then
+            self.pending = nil
+            return nil, "unexpected server welcome field"
+        end
+    end
 
     local base = {
         protocol = welcome.protocol,
@@ -283,6 +292,11 @@ function Client:finish(welcome)
         return nil, proofError or "server identity proof rejected"
     end
 
+    if welcome.expires_at <= self.clock() then
+        self.pending = nil
+        return nil, "server welcome already expired"
+    end
+
     local accepted, acceptResult, acceptError = pcall(
         self.counterStore.acceptServer, self.counterStore, welcome.server_counter)
     if not accepted or acceptResult ~= true then
@@ -300,19 +314,31 @@ function Client:finish(welcome)
         serverToClientPrefix = keys.serverToClientPrefix,
         sendSequence = 0,
         receiveSequence = 0,
+        expiresAt = welcome.expires_at,
     }
     self.pending = nil
     return { session_id = self.session.id, expires_at = welcome.expires_at }
 end
 
-function Client:seal(payload, messageType)
+function Client:_activeSession()
     if not self.session then return nil, "no authenticated session" end
-    return sealFrame(self, self.session, "client_to_server", payload, messageType)
+    if self.session.expiresAt <= self.clock() then
+        self.session = nil
+        return nil, "session expired"
+    end
+    return self.session
+end
+
+function Client:seal(payload, messageType)
+    local session, sessionError = self:_activeSession()
+    if not session then return nil, sessionError end
+    return sealFrame(self, session, "client_to_server", payload, messageType)
 end
 
 function Client:open(frame)
-    if not self.session then return nil, "no authenticated session" end
-    return openFrame(self, self.session, "server_to_client", frame)
+    local session, sessionError = self:_activeSession()
+    if not session then return nil, sessionError end
+    return openFrame(self, session, "server_to_client", frame)
 end
 
 function Client:close()
