@@ -75,12 +75,15 @@ local AuthClient = dofile("/lib/auth_client.lua")
 local authClient = AuthClient.new({ crypto = Crypto })
 
 local loggedIn = false
+local loggedInRole = nil
 
 local function request(payload, messageType)
     local response, responseType = client:request(payload, messageType)
     if not response then
         print("Network outcome: " .. tostring(responseType))
         print("For a transfer, check transaction history using the same request ID before attempting another transfer.")
+        loggedIn = false
+        client:close()
         return nil, responseType
     end
     if response.ok ~= true then
@@ -132,6 +135,7 @@ local function login()
     print("Authenticated as " .. tostring(resultResponse.result.display_name))
     print("Role: " .. tostring(resultResponse.result.role))
     print("Session expires at (epoch ms): " .. tostring(resultResponse.result.expires_at))
+    loggedInRole = resultResponse.result.role
     sleep(2)
     return true
 end
@@ -166,6 +170,24 @@ local function showHistory()
             print("   " .. tostring(transaction.from_account) .. " -> " .. tostring(transaction.to_account))
         end
         if #response.data == 0 then print("No transactions.") end
+    end
+    pause()
+end
+
+local function openAccount()
+    write("New account ID: ")
+    local accountId = read()
+    write("Customer NOVA ID: ")
+    local ownerId = read()
+    local response, responseType = request({
+        type = "account.open",
+        account_id = accountId,
+        owner_id = ownerId,
+        currency = "MARK",
+    }, "account.open")
+    if response and responseType == "bank.response" and type(response.data) == "table" then
+        print("Account opened: " .. tostring(response.data.account_id))
+        print("Owner: " .. tostring(response.data.owner_id))
     end
     pause()
 end
@@ -211,8 +233,16 @@ while true do
     else
         print("1. Account balance")
         print("2. Transaction history")
-        print("3. Transfer Marks")
-        print("4. Log out")
+        if loggedInRole == "customer" then
+            print("3. Transfer Marks")
+            print("4. Log out")
+        elseif loggedInRole == "banker" then
+            print("3. Open customer account")
+            print("4. Log out")
+        else
+            print("3. No merchant operations are enabled yet")
+            print("4. Log out")
+        end
         print("0. Exit")
     end
     write("Select: ")
@@ -224,16 +254,26 @@ while true do
     else
         if choice == "1" then printBalance()
         elseif choice == "2" then showHistory()
-        elseif choice == "3" then transfer()
+        elseif choice == "3" then
+            if loggedInRole == "customer" then
+                transfer()
+            elseif loggedInRole == "banker" then
+                openAccount()
+            else
+                print("Merchant operations are not implemented.")
+                sleep(2)
+            end
         elseif choice == "4" then
             local response = client:request({}, "auth.logout")
             if response and response.ok then print("Logged out.") end
             client:close()
             loggedIn = false
+            loggedInRole = nil
             sleep(1)
         elseif choice == "0" then
             client:request({}, "auth.logout")
             client:close()
+            loggedInRole = nil
             break
         else print("Unknown option."); sleep(1) end
     end
