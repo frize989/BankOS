@@ -162,7 +162,7 @@ lua src/client/ping.lua
 
 ## Optional automatic diagnostic startup
 
-By default, nova.lua shows its interactive menu on every boot. To automatically start the ping-only server or run one client ping after the mandatory updater check, copy config/role.example.lua to /config/bankos-role.lua and set auto_start = true with role = diagnostic_server or role = diagnostic_client. Do not configure any other role value; financial roles are not implemented. The local role file is never overwritten by the updater.
+By default, nova.lua shows its interactive menu on every boot. To automatically start the central BankOS server or run one client ping after the mandatory updater check, copy config/role.example.lua to /config/bankos-role.lua and set auto_start = true with role = central_server or role = diagnostic_client. Auto-starting central_server enables user authentication and the currently implemented account operations; only enable it on the intended central computer. The local role file is never overwritten by the updater.
 
 ## Current limitations
 
