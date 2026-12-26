@@ -57,6 +57,13 @@ local deviceRegistry = DeviceRegistry.new({
     end,
 })
 
+local UserRegistry = dofile("/lib/user_registry.lua")
+local userRegistry = UserRegistry.new({
+    database = database,
+    crypto = Crypto,
+    installationId = config.installation_id,
+})
+
 local Supervisor = dofile("/lib/supervisor.lua")
 local supervisor = Supervisor.new({
     installationId = config.installation_id,
@@ -66,6 +73,24 @@ local dispatcher = Dispatcher.new({
     admin = verifier,
     supervisor = supervisor,
     callbacks = {
+        userRegistry = function(operation, target, params, authorized)
+            local actor = {
+                admin_id = authorized.admin_id,
+                device_id = "local-admin-console",
+                command_id = authorized.command_id,
+                primary = authorized.primary == true,
+            }
+            if operation == "user.enroll.approve" then
+                return userRegistry:approve(target, params.assigned_role, actor)
+            elseif operation == "user.disable" then
+                return userRegistry:setStatus(target, "disabled", actor, params.reason)
+            elseif operation == "user.enable" then
+                return userRegistry:setStatus(target, "active", actor, params.reason)
+            elseif operation == "user.revoke" then
+                return userRegistry:setStatus(target, "revoked", actor, params.reason)
+            end
+            return nil, "unsupported user operation"
+        end,
         deviceRegistry = function(operation, target, params, authorized)
             local actor = {
                 user_id = authorized.admin_id,
