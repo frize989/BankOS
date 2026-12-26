@@ -2,7 +2,6 @@
 -- The password is held only in memory and is never sent over Rednet.
 local Client = {}
 Client.__index = Client
-Client.pbkdf2Yielding = pbkdf2Yielding
 
 local function fromHex(value, bytes)
     if type(value) ~= "string" or #value ~= bytes * 2 or value:find("[^%x]") then return nil end
@@ -44,6 +43,8 @@ local function pbkdf2Yielding(crypto, password, salt, iterations)
     return output
 end
 
+Client.pbkdf2Yielding = pbkdf2Yielding
+
 local function constantTimeEqual(left, right)
     if type(left) ~= "string" or type(right) ~= "string" or #left ~= #right then return false end
     local difference = 0
@@ -80,7 +81,12 @@ end
 function Client:proof(challenge)
     if not self.userId or not self.password then return nil, "no pending local login" end
     if type(challenge) ~= "table" or challenge.protocol ~= "NOVA-AUTH-SCRAM-SHA256-V1"
-        or challenge.user_id ~= self.userId or type(challenge.auth_message) ~= "string"
+        or challenge.user_id ~= self.userId
+        or type(challenge.challenge_id) ~= "string" or #challenge.challenge_id ~= 64
+        or challenge.challenge_id:find("[^%x]")
+        or type(challenge.auth_message) ~= "string" or #challenge.auth_message > 4096
+        or type(challenge.expires_at) ~= "number"
+        or challenge.expires_at <= 0
         or type(challenge.salt) ~= "string" or type(challenge.iterations) ~= "number"
         or challenge.iterations < 10000 or challenge.iterations > 200000
         or challenge.iterations % 1 ~= 0 then
