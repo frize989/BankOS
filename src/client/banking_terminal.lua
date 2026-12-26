@@ -233,6 +233,23 @@ local function pause()
     read()
 end
 
+local function showAccounts()
+    local response, responseType = request({ type = "account.list", limit = 100 }, "account.list")
+    if response and responseType == "bank.response" and type(response.data) == "table" then
+        if #response.data == 0 then
+            print("No active accounts.")
+        else
+            for index, account in ipairs(response.data) do
+                print(tostring(index) .. ". " .. tostring(account.account_id))
+                print("   Balance: " .. tostring(account.balance) .. " " .. tostring(account.currency))
+                if account.owner_id then print("   Owner: " .. tostring(account.owner_id)) end
+                print("   Status: " .. tostring(account.status))
+            end
+        end
+    end
+    pause()
+end
+
 local function printBalance()
     write("Account ID: ")
     local accountId = read()
@@ -444,18 +461,19 @@ while true do
         print("1. Log in")
         print("0. Exit")
     else
-        print("1. Account balance")
-        print("2. Transaction history")
+        print("1. List accounts")
+        print("2. Account balance")
+        print("3. Transaction history")
         if loggedInRole == "customer" then
-            print("3. Transfer Marks")
-            print("4. Reconcile pending transfer")
-            print("5. Log out")
+            print("4. Transfer Marks")
+            print("5. Reconcile pending transfer")
+            print("6. Log out")
         elseif loggedInRole == "banker" then
-            print("3. Open customer account")
-            print("4. Log out")
+            print("4. Open customer account")
+            print("5. Log out")
         else
-            print("3. No merchant operations are enabled yet")
-            print("4. Log out")
+            print("4. No merchant operations are enabled yet")
+            print("5. Log out")
         end
         print("0. Exit")
     end
@@ -466,9 +484,10 @@ while true do
         elseif choice == "0" then break
         else print("Unknown option."); sleep(1) end
     else
-        if choice == "1" then printBalance()
-        elseif choice == "2" then showHistory()
-        elseif choice == "3" then
+        if choice == "1" then showAccounts()
+        elseif choice == "2" then printBalance()
+        elseif choice == "3" then showHistory()
+        elseif choice == "4" then
             if loggedInRole == "customer" then
                 transfer()
             elseif loggedInRole == "banker" then
@@ -477,9 +496,9 @@ while true do
                 print("Merchant operations are not implemented.")
                 sleep(2)
             end
-        elseif choice == "4" and loggedInRole == "customer" then
+        elseif choice == "5" and loggedInRole == "customer" then
             reconcilePendingTransfer()
-        elseif choice == "4" or choice == "5" then
+        elseif choice == "5" or choice == "6" then
             local response = client:request({}, "auth.logout")
             if response and response.ok then print("Logged out.") end
             client:close()
