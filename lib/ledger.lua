@@ -236,7 +236,11 @@ function Ledger:listAccounts(ownerId, limit)
             or type(account.status) ~= "string" then
             return nil, "account registry entry is malformed"
         end
-        if account.status == "active" and (ownerId == nil or account.owner_id == ownerId) then
+        local owner = self.db:get("users", account.owner_id)
+        local ownerActive = type(owner) == "table" and owner.status == "active"
+            and owner.role == "customer" and owner.installation_id == self.installationId
+        if account.status == "active" and ownerActive
+            and (ownerId == nil or account.owner_id == ownerId) then
             local item = {
                 account_id = account.id,
                 balance = balances[account.id] or 0,
