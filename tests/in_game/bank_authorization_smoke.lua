@@ -128,6 +128,22 @@ local receipt = assert(service:handle(customerA, {
     from_account = "acct_a", to_account = "acct_b", amount = 125, currency = "MARK",
 }))
 assert(receipt.status == "committed")
+
+local committedStatus = assert(service:handle(customerA, {
+    type = "transaction.status", account_id = "acct_a", request_id = "owner-check-0002",
+}))
+assert(committedStatus.status == "committed")
+assert(committedStatus.receipt.transaction_id == receipt.transaction_id)
+
+local missingStatus = assert(service:handle(customerA, {
+    type = "transaction.status", account_id = "acct_a", request_id = "owner-check-0003",
+}))
+assert(missingStatus.status == "not_found")
+
+local hiddenStatus, hiddenStatusError = service:handle(customerA, {
+    type = "transaction.status", account_id = "acct_b", request_id = "owner-check-0002",
+})
+assert(not hiddenStatus and hiddenStatusError:find("access denied"))
 assert(service:handle(customerA, { type = "account.balance", account_id = "acct_a" }).balance == 375)
 assert(service:handle(customerB, { type = "account.balance", account_id = "acct_b" }).balance == 125)
 
