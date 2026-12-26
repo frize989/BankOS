@@ -50,7 +50,15 @@ function BankService:handle(principal, request)
         return nil, "invalid request"
     end
 
-    if request.type == "account.balance" then
+    if request.type == "account.list" then
+        local fieldsOk, fieldsError = onlyFields(request, { type = true, limit = true })
+        if not fieldsOk then return nil, fieldsError end
+        local allowed, reason = self:_authorize(principal, "account.list", request)
+        if not allowed then return nil, reason end
+        local ownerId = principal.role == "customer" and principal.user_id or nil
+        return self.ledger:listAccounts(ownerId, request.limit)
+
+    elseif request.type == "account.balance" then
         local fieldsOk, fieldsError = onlyFields(request, { type = true, account_id = true })
         if not fieldsOk then return nil, fieldsError end
         local allowed, reason = self:_authorize(principal, "account.read", request)
