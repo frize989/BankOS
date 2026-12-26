@@ -106,7 +106,7 @@ local function loadPendingTransfer()
     local counterText = record.request_id:sub(#expectedPrefix + 1)
     local counterValue = tonumber(counterText)
     if not counterValue or counterValue < 1 or counterValue % 1 ~= 0
-        or tostring(counterValue) ~= counterText then
+        or string.format("%.0f", counterValue) ~= counterText then
         return nil, "pending transfer request counter is malformed"
     end
     for key in pairs(record.payload) do
