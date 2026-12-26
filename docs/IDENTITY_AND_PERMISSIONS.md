@@ -15,8 +15,8 @@ UNPROVISIONED -> ENROLLMENT_PENDING -> REGISTERED -> ACTIVE
                                       -> DISABLED
                                       -> REVOKED
 
-1. Installer generates offline device identity keys and an enrollment request; the server derives the stable device ID from the Ed25519 public-key fingerprint.
-2. Device identity keys are generated offline. The Ed25519 signing key stays offline; the device X25519 private key is securely imported to the endpoint runtime for authenticated transport.
+1. Installer generates separate Ed25519 and X25519 device keys offline; the server derives the stable device ID from the Ed25519 public-key fingerprint.
+2. The Ed25519 signing private key stays offline. The X25519 private key is securely imported to the endpoint runtime for authenticated transport.
 3. Installer records role as a requested role, not an authorized role.
 4. Installer transfers the offline-signed enrollment JSON to the server and imports it with the local enrollment utility.
 5. Server verifies the Ed25519 signature, marks the device pending, and grants no permissions.
@@ -45,9 +45,11 @@ The first tool generates separate Ed25519 and X25519 keys with OpenSSL. The Ed25
 
 Enrollment import is currently a local file workflow, not a Rednet enrollment endpoint. The signed-command admin console can approve a pending device after reviewing its metadata with src/server/pending_enrollments.lua. The device/session protocol binds sessions to the Rednet sender ID observed at handshake and checks the device auth_epoch on every server frame. Device disable, re-enable, or revoke increments the epoch and invalidates prior sessions. Device authentication alone is not sufficient to accept financial requests.
 
-## NOVA ADMIN lifecycle
+## NOVA ADMIN target lifecycle
+The following describes the intended full lifecycle. Only offline key provisioning, local primary bootstrap, signed short-lived commands, replay checks, and local device approval are implemented today. Interactive administrator login sessions, challenge-response login, key rotation/recovery, and remote command transport remain incomplete.
+
 1. Create: initialize the first administrator through a local, owner-controlled bootstrap ceremony while the server is in an uninitialized administrative state.
-2. Provision: generate/import the private signing credential using an approved cryptographic provider; display the public fingerprint for verification.
+2. Provision: generate the Ed25519 signing key in a trusted offline environment; import only its public key and display the public fingerprint for verification.
 3. Pin: register the public key and administrator ID on the central server. The private key is not uploaded.
 4. Login: server issues a fresh challenge; the credential signs a transcript bound to installation ID, server identity, challenge, and protocol version.
 5. Session: server creates a short-lived admin session with explicit scope and expiry.
@@ -71,7 +73,7 @@ Authorization is server-side and deny-by-default. Permissions are named capabili
 | Backup Server | Receive/store backup artifacts; restore only if separately granted |
 | Monitoring | Read health and permitted metrics |
 | Delegated Administrator | Explicitly granted administrative capabilities |
-| Primary NOVA ADMIN | Full installation administration, subject to server verification and audit |
+| Primary NOVA ADMIN | Intended full installation administration, subject to server verification and audit; current destructive actions remain disabled |
 
 Example capabilities:
 - device.read, device.enroll.approve, device.disable, device.revoke
@@ -86,7 +88,9 @@ Example capabilities:
 
 Primary authority is represented by a server-recognized administrator identity and policy, not by a client-supplied boolean or role name. Every grant, revoke, and use of privileged capability is audited. No delegated administrator may grant themselves additional capabilities.
 
-## Destructive action flow
+## Destructive action target flow
+This flow is a design target. The current NOVA ADMIN verifier has no configured confirmation-token provider, so destructive operations are deliberately rejected before execution.
+
 1. Client requests operation and target.
 2. Server checks permission and returns a preview describing exact effects.
 3. Client displays the preview and asks for explicit confirmation.
