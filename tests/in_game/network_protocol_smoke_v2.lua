@@ -44,6 +44,7 @@ local device = {
     installation_id = "network-smoke",
     status = "active",
     assigned_role = "atm",
+    auth_epoch = 1,
     x25519_public_key = alicePublic,
 }
 local registry = {}
