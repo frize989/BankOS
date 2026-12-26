@@ -26,6 +26,33 @@ function RednetClient.new(options)
     return self
 end
 
+function RednetClient:openModems()
+    if type(peripheral) ~= "table" or type(peripheral.getNames) ~= "function"
+        or type(peripheral.getType) ~= "function" then
+        return nil, "peripheral API unavailable"
+    end
+    local found = 0
+    for _, side in ipairs(peripheral.getNames()) do
+        local peripheralType = peripheral.getType(side)
+        local isModem = peripheralType == "modem"
+        if type(peripheralType) == "table" then
+            for _, item in ipairs(peripheralType) do
+                if item == "modem" then isModem = true end
+            end
+        end
+        if isModem then
+            local alreadyOpen = type(rednet.isOpen) == "function" and rednet.isOpen(side)
+            if not alreadyOpen then
+                local ok, err = pcall(rednet.open, side)
+                if not ok then return nil, "cannot open modem " .. tostring(side) .. ": " .. tostring(err) end
+            end
+            found = found + 1
+        end
+    end
+    if found == 0 then return nil, "no modem peripheral found" end
+    return found
+end
+
 function RednetClient:_send(envelope, maximum)
     local ok, encoded = pcall(textutils.serializeJSON, envelope)
     if not ok or type(encoded) ~= "string" or #encoded > maximum then
@@ -58,16 +85,26 @@ end
 
 function RednetClient:connect(timeout)
     if type(rednet) ~= "table" or type(rednet.send) ~= "function"
-        or type(rednet.receive) ~= "function" then
+        or type(rednet.receive) ~= "function" or type(rednet.open) ~= "function" then
         return nil, "Rednet API unavailable"
     end
+    local opened, openError = self:openModems()
+    if not opened then return nil, openError end
     local hello, helloError = self.sessionClient:begin()
     if not hello then self.connected = false; return nil, helloError end
     local sent, sendError = self:_send(hello, self.maxHelloBytes)
-    if not sent then self.connected = false; return nil, sendError end
+    if not sent then
+        self.connected = false
+        self.sessionClient:close()
+        return nil, sendError
+    end
 
     local welcome, receiveError = self:_receive(timeout or self.timeout, self.maxHelloBytes)
-    if not welcome then self.connected = false; return nil, receiveError end
+    if not welcome then
+        self.connected = false
+        self.sessionClient:close()
+        return nil, receiveError
+    end
     local session, finishError = self.sessionClient:finish(welcome)
     if not session then self.connected = false; return nil, finishError end
     self.connected = true
@@ -82,14 +119,24 @@ function RednetClient:request(payload, messageType, timeout)
     local frame, sealError = self.sessionClient:seal(payload, messageType)
     if not frame then return nil, sealError end
     local sent, sendError = self:_send(frame, self.maxWireBytes)
-    if not sent then return nil, sendError end
+    if not sent then
+        self.connected = false
+        self.sessionClient:close()
+        return nil, sendError
+    end
 
     local responseFrame, receiveError = self:_receive(timeout or self.timeout, self.maxWireBytes)
     if not responseFrame then
+        -- The server may or may not have consumed this sequence. Abandon the
+        -- session; an application retry must reuse request_id in a new session.
+        self.connected = false
+        self.sessionClient:close()
         return nil, "request outcome unknown: " .. tostring(receiveError)
     end
     local response, responseType = self.sessionClient:open(responseFrame)
     if not response then
+        self.connected = false
+        self.sessionClient:close()
         return nil, responseType or "server response authentication failed"
     end
     return response, responseType
