@@ -25,3 +25,4 @@ settings.local.lua
 device.local.lua
 .update/
 staging/
+/config/bankos-role.lua
