@@ -199,6 +199,60 @@ function Ledger:getRequestStatus(accountId, requestId)
     return { status = "not_found", request_id = requestId }, lookupError
 end
 
+
+function Ledger:listAccounts(ownerId, limit)
+    if ownerId ~= nil and not validId(ownerId, 48) then
+        return nil, "invalid owner ID"
+    end
+    limit = limit or 100
+    if type(limit) ~= "number" or limit % 1 ~= 0 or limit < 1 or limit > 100 then
+        return nil, "limit must be between 1 and 100"
+    end
+
+    local accounts, accountError = self.db:scan("accounts")
+    if not accounts then return nil, accountError end
+    local transactions, transactionError = self.db:scan("transactions")
+    if not transactions then return nil, transactionError end
+
+    local balances = {}
+    for _, row in ipairs(transactions) do
+        if type(row.value) ~= "table" or type(row.value.entries) ~= "table" then
+            return nil, "transaction ledger entry is malformed"
+        end
+        for _, entry in ipairs(row.value.entries) do
+            if type(entry) ~= "table" or not validId(entry.account_id, 48)
+                or type(entry.delta) ~= "number" or entry.delta % 1 ~= 0 then
+                return nil, "transaction balance entry is malformed"
+            end
+            balances[entry.account_id] = (balances[entry.account_id] or 0) + entry.delta
+        end
+    end
+
+    local result = {}
+    for _, row in ipairs(accounts) do
+        local account = row.value
+        if type(account) ~= "table" or not validId(account.id, 48)
+            or not validId(account.owner_id, 64) or type(account.currency) ~= "string"
+            or type(account.status) ~= "string" then
+            return nil, "account registry entry is malformed"
+        end
+        if account.status == "active" and (ownerId == nil or account.owner_id == ownerId) then
+            local item = {
+                account_id = account.id,
+                balance = balances[account.id] or 0,
+                currency = account.currency,
+                status = account.status,
+            }
+            if ownerId == nil then item.owner_id = account.owner_id end
+            result[#result + 1] = item
+        end
+    end
+
+    table.sort(result, function(left, right) return left.account_id < right.account_id end)
+    while #result > limit do table.remove(result) end
+    return result
+end
+
 function Ledger:listTransactions(accountId, limit)
     if not validId(accountId, 48) then return nil, "invalid account ID" end
     limit = limit or 50
