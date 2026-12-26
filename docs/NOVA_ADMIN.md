@@ -3,7 +3,7 @@
 ## First primary administrator
 The initial registry is created locally on the BankOS server by lua src/server/bootstrap_admin.lua. Generate the Ed25519 keypair offline with python tools/provision_admin_key.py; import only the printed public key. The private key never enters the game. Bootstrap requires the exact local confirmation phrase INITIALIZE NOVA ADMIN ON THIS COMPUTER and refuses to overwrite an existing registry.
 
-The administrator ID is derived from the first 12 bytes of SHA-256(public key). It is an identifier, not a secret. The offline signing key can be generated with python tools/provision_admin_key.py; only its public key is imported.
+The administrator ID is derived from the first 12 bytes of SHA-256(public key). It is an identifier, not a secret.
 
 ## Delegated administrators
 Only the primary NOVA ADMIN can use the registry management API to grant or revoke delegated administrators. Delegated permissions can include process list/status/stop/force-stop/restart, session termination, and selected device lifecycle operations. System-wide actions and credential management are not delegable. The primary key cannot be revoked through the ordinary delegated revocation method; a separate recovery ceremony is required.
@@ -15,7 +15,7 @@ The operator can sign a command envelope on a trusted workstation with `tools/si
 python tools/sign_admin_command.py --private-key admin-signing-private.pem --installation-id YOUR_INSTALLATION_ID --admin-id YOUR_ADMIN_ID --command-id cmd-unique-001 --issued-at 1700000000000 --expires-at 1700000030000 --operation process.list --output command.json
 ```
 
-Use current Unix epoch milliseconds for timestamps and a new command ID every time. For destructive operations, obtain the short-lived confirmation token from the server workflow and pass it with `--confirmation`. Do not send the private key to the Minecraft computer. The signed JSON envelope is the only artifact sent to BankOS. Run lua src/server/admin_console.lua to open the local signed-command console. It accepts a pasted one-line JSON envelope and routes verified operations through the dispatcher. It is local-only; signed admin commands are not transported over Rednet.
+Use current Unix epoch milliseconds for timestamps and a new command ID every time. The confirmation-token workflow is not implemented yet, so destructive operations are currently rejected even if the command is signed. Do not generate or assume a valid token. Do not send the private key to the Minecraft computer. The signed JSON envelope is the only artifact sent to BankOS. Run lua src/server/admin_console.lua to open the local signed-command console. It accepts a pasted one-line JSON envelope and routes verified operations through the dispatcher. It is local-only; signed admin commands are not transported over Rednet.
 
 ## Signed commands
 `lib/admin.lua` verifies an Ed25519 signature over a newline-delimited canonical command payload. It checks installation binding, administrator status, time window, operation allowlist, permission, and command replay. The command ID is persisted before authorization is returned, so a crash can consume a command but cannot make it reusable.
