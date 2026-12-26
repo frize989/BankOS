@@ -159,8 +159,13 @@ local transport = RednetServer.new({
             for key in pairs(request) do
                 if key ~= "user_id" then return errorResponse("invalid_auth_begin_request") end
             end
+            local rateUserId = "invalid"
+            if type(request.user_id) == "string" and #request.user_id <= 48
+                and request.user_id:match("^[%w_%-]+$") then
+                rateUserId = request.user_id
+            end
             local authAllowed, authRateError = authRateLimiter:allow({
-                user_id = type(request.user_id) == "string" and request.user_id or "invalid",
+                user_id = rateUserId,
                 device_id = devicePrincipal.device_id,
             }, "auth")
             if not authAllowed then return errorResponse("authentication_rate_limited", authRateError) end
@@ -174,8 +179,13 @@ local transport = RednetServer.new({
                 end
             end
             local pending = database:get("auth_challenges", devicePrincipal.session_id)
+            local rateUserId = "invalid"
+            if type(pending) == "table" and type(pending.user_id) == "string"
+                and #pending.user_id <= 48 and pending.user_id:match("^[%w_%-]+$") then
+                rateUserId = pending.user_id
+            end
             local authAllowed, authRateError = authRateLimiter:allow({
-                user_id = type(pending) == "table" and pending.user_id or "invalid",
+                user_id = rateUserId,
                 device_id = devicePrincipal.device_id,
             }, "auth")
             if not authAllowed then return errorResponse("authentication_rate_limited", authRateError) end
