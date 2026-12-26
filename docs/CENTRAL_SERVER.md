@@ -12,13 +12,13 @@ Current allowlisted request types:
 
 Every request is passed through the injected authorization callback. The callback must check current session validity, device status, user status, permission grants, account ownership/scope, account state, and any limits relevant to the operation. The optional rate-limit callback fails closed when it rejects or throws.
 
-Generic Rednet transport adapters now exist in lib/rednet_server.lua and lib/rednet_client.lua. The server adapter accepts an injected application handler and passes it only a device principal created by lib/network_protocol.lua. These adapters are not launched by the BankOS boot flow and are not wired to a real banking handler. They do not authenticate a customer or banker. A trusted application session layer and production authorization are still required before financial requests can be routed.
+Generic Rednet transport adapters exist in lib/rednet_server.lua and lib/rednet_client.lua. The manually launched src/server/main.lua bootstrap uses them for system.ping only. The client diagnostic is src/client/ping.lua. Enrollment JSON can be imported locally with src/server/import_enrollment.lua and approved by a primary-signed command in src/server/admin_console.lua. These scripts are not launched by the BankOS boot flow and do not authenticate a customer or banker. A trusted application session layer and production authorization are still required before financial requests can be routed.
 
 ## Device enrollment registry
 
 `lib/device_registry.lua` accepts a device-signed enrollment proof, derives a stable device ID from the Ed25519 public-key fingerprint, and stores the request as pending. An authenticated administrator can approve it with an assigned role, disable/re-enable it, or revoke it. Approval atomically initializes the server-side network replay counters alongside activation and audit state. Registry state changes share one journal commit.
 
-The signed request can be created offline with `tools/sign_device_enrollment.py`. The Ed25519 signing private key stays offline. The live static-X25519 protocol requires the device's X25519 private key to be imported into protected endpoint storage, with the server public key pinned out-of-band. The handshake, directional session keys, replay counters, and encrypted frames exist as a library; the generic Rednet adapters are not launched by the server boot flow or connected to the banking handler.
+The signed request can be created offline with tools/sign_device_enrollment.py, then imported with src/server/import_enrollment.lua. The Ed25519 signing private key stays offline. The live static-X25519 protocol requires the device's X25519 private key to be imported into protected endpoint storage, with the server public key pinned out-of-band. A primary-signed admin command approves the imported pending request. The handshake, directional session keys, replay counters, encrypted frames, and ping-only transport bootstrap exist; they are not connected to the banking handler.
 
 ## Journal and ledger
 
@@ -70,7 +70,7 @@ The example intentionally denies all requests until real authorization is instal
 
 ## Known gaps
 
-- No automatic server bootstrap, finished application message router, customer/banker login, or bank-service integration. The generic Rednet adapters and static-X25519 session library exist, but they are not a complete banking server.
+- No automatic role bootstrap, finished application message router, customer/banker login, or bank-service integration. The diagnostic server accepts only system.ping; it is not a complete banking server.
 - No customer login, PIN/card authentication, banker login, or session registry.
 - No production RBAC policy or ownership implementation.
 - No funding, cash deposit/withdrawal, fee, refund, or merchant settlement workflows.
