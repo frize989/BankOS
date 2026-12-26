@@ -2,5 +2,5 @@
 -- This example deliberately defaults to the interactive menu.
 return {
     auto_start = false,
-    role = "menu", -- menu | diagnostic_server | diagnostic_client
+    role = "menu", -- menu | central_server | diagnostic_client
 }
