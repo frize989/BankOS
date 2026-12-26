@@ -19,7 +19,12 @@ end
 
 function RateLimiter:allow(principal, permission)
     if type(principal) ~= "table" or type(principal.user_id) ~= "string"
-        or type(principal.device_id) ~= "string" or type(permission) ~= "string" then
+        or #principal.user_id < 1 or #principal.user_id > 48
+        or not principal.user_id:match("^[%w_%-]+$")
+        or type(principal.device_id) ~= "string" or #principal.device_id < 1
+        or #principal.device_id > 64 or not principal.device_id:match("^[%w_%-]+$")
+        or type(permission) ~= "string" or #permission < 1 or #permission > 64
+        or not permission:match("^[%w_.%-]+$") then
         return false, "invalid rate limit identity"
     end
     local key = principal.user_id .. "|" .. principal.device_id .. "|" .. permission
