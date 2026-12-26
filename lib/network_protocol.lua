@@ -393,7 +393,7 @@ end
 
 function Server:acceptHello(hello, transportPeerId)
     if transportPeerId ~= nil and (type(transportPeerId) ~= "number"
-        or transportPeerId < 0 or transportPeerId % 1 ~= 0) then
+        or transportPeerId < 0 or transportPeerId > 65535 or transportPeerId % 1 ~= 0) then
         return nil, "invalid Rednet transport peer ID"
     end
     if type(hello) ~= "table" or hello.protocol ~= Protocol.VERSION or hello.type ~= "hello"
