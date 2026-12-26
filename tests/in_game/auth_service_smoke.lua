@@ -14,6 +14,8 @@ assert(Auth.initialize(db))
 local password = "Correct Horse Battery 19"
 local salt = string.rep("\17", 16)
 local salted = assert(Crypto.pbkdf2(password, salt, 10000))
+local yieldingSalted = assert(AuthClient.pbkdf2Yielding(Crypto, password, salt, 10000))
+assert(yieldingSalted == salted)
 local clientKey = assert(Crypto.hmacSha256(salted, "NOVA Client Key"))
 local storedKey = assert(Crypto.sha256(clientKey))
 local serverKey = assert(Crypto.hmacSha256(salted, "NOVA Server Key"))
