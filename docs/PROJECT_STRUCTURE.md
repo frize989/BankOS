@@ -15,6 +15,8 @@ BankOS/
   - device_registry.lua — signed device enrollment and lifecycle
   - network_protocol.lua — static-X25519 handshake and encrypted session frames
   - network_counter_store.lua — durable client handshake counters
+  - rednet_server.lua — generic Rednet listener and injected application handler
+  - rednet_client.lua — Rednet request/response transport for authenticated sessions
   - supervisor.lua — cooperative BankOS service lifecycle
   - admin.lua, admin_registry.lua, admin_dispatch.lua, admin_console.lua
   - common.lua, vault.lua, network.lua, auth.lua,
