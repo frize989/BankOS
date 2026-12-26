@@ -3,7 +3,7 @@
 BankOS/
 - startup.lua — stable boot entrypoint
 - settings.lua — public updater configuration; no private keys
-- nova.lua — role launcher (planned)
+- nova.lua — role launcher (not yet implemented)
 - updater.lua — compatibility shim or future stable updater entrypoint (planned)
 - lib/
   - crypto.lua
@@ -17,16 +17,27 @@ BankOS/
   - network_counter_store.lua — durable client handshake counters
   - rednet_server.lua — generic Rednet listener and injected application handler
   - rednet_client.lua — Rednet request/response transport for authenticated sessions
+- config/
+  - server.example.lua — safe copyable server settings; local server config is never updated
+  - client.example.lua — safe copyable device settings; local client config is never updated
+- src/
+  - server/initialize_database.lua — owner-confirmed first database creation
+  - server/bootstrap_admin.lua — owner-confirmed primary NOVA ADMIN public-key bootstrap
+  - server/import_enrollment.lua — import signed device request as pending
+  - server/admin_console.lua — local signed admin command console
+  - server/main.lua — manually launched ping-only diagnostic server
+  - client/initialize_counters.lua — explicit local counter journal initialization
+  - client/ping.lua — authenticated device network diagnostic
   - supervisor.lua — cooperative BankOS service lifecycle
   - admin.lua, admin_registry.lua, admin_dispatch.lua, admin_console.lua
   - common.lua, vault.lua, network.lua, auth.lua,
     permissions.lua, audit.lua, cards.lua, recovery.lua, ui.lua
 - vendor/ccryptolib/ — pinned MIT software crypto library
-- src/ — server, ATM, banker, shop, admin, backup, monitoring services (planned)
+- Remaining ATM, banker, shop, backup and monitoring applications — planned
 - data/ — runtime state; never committed
 - keys/ — provisioned private device keys; never committed
 - .update/ — staging, backup and recovery journal; never committed
-- tools/ — offline device/server key provisioning and signed command/enrollment utilities
+- tools/ — offline device/server/admin key provisioning and signed command/enrollment utilities
 - docs/
 - tests/
 
