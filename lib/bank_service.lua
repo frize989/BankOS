@@ -9,6 +9,15 @@ local function validRequestId(value)
         and value:match("^[%w_%-]+$") ~= nil
 end
 
+local function onlyFields(request, allowed)
+    for key in pairs(request) do
+        if type(key) ~= "string" or not allowed[key] then
+            return false, "unexpected request field: " .. tostring(key)
+        end
+    end
+    return true
+end
+
 function BankService.new(options)
     options = options or {}
     assert(type(options.ledger) == "table", "ledger required")
@@ -42,12 +51,18 @@ function BankService:handle(principal, request)
     end
 
     if request.type == "account.balance" then
+        local fieldsOk, fieldsError = onlyFields(request, { type = true, account_id = true })
+        if not fieldsOk then return nil, fieldsError end
         local allowed, reason = self:_authorize(principal, "account.read", request)
         if not allowed then return nil, reason end
         if type(request.account_id) ~= "string" then return nil, "account_id required" end
         return self.ledger:getBalance(request.account_id)
 
     elseif request.type == "account.open" then
+        local fieldsOk, fieldsError = onlyFields(request, {
+            type = true, account_id = true, owner_id = true, currency = true,
+        })
+        if not fieldsOk then return nil, fieldsError end
         local allowed, reason = self:_authorize(principal, "account.open", request)
         if not allowed then return nil, reason end
         if type(request.account_id) ~= "string" or type(request.owner_id) ~= "string" then
@@ -56,12 +71,19 @@ function BankService:handle(principal, request)
         return self.ledger:createAccount(request.account_id, request.owner_id, request.currency, principal)
 
     elseif request.type == "transaction.transfer" then
+        local fieldsOk, fieldsError = onlyFields(request, {
+            type = true, request_id = true, from_account = true,
+            to_account = true, amount = true, currency = true,
+        })
+        if not fieldsOk then return nil, fieldsError end
         local allowed, reason = self:_authorize(principal, "transaction.transfer", request)
         if not allowed then return nil, reason end
         if not validRequestId(request.request_id) then return nil, "request_id must be 8..96 safe characters" end
         return self.ledger:transfer(request, principal)
 
     elseif request.type == "transaction.history" then
+        local fieldsOk, fieldsError = onlyFields(request, { type = true, account_id = true, limit = true })
+        if not fieldsOk then return nil, fieldsError end
         local allowed, reason = self:_authorize(principal, "transaction.read", request)
         if not allowed then return nil, reason end
         if type(request.account_id) ~= "string" then return nil, "account_id required" end
