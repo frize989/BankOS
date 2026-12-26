@@ -311,6 +311,16 @@ function Auth:finish(device, request)
         return nil, "authentication rejected"
     end
 
+    local activeSessions = self:_pruneSessions()
+    if activeSessions >= self.maxSessions then
+        local deleted, deleteError = self.db:commit({
+            { op = "delete", table = "auth_challenges", key = device.session_id },
+            self:_audit("auth_session_capacity_rejected", user.user_id, device, "session limit reached"),
+        }, { type = "auth_session_capacity_rejected", user_id = user.user_id })
+        if not deleted then return nil, deleteError end
+        return nil, "user authentication session capacity reached"
+    end
+
     user.failed_attempts = 0
     user.locked_until = 0
     user.last_login_at = self.clock()
@@ -320,15 +330,6 @@ function Auth:finish(device, request)
         self:_audit("auth_succeeded", user.user_id, device, user.role),
     }, { type = "auth_succeeded", user_id = user.user_id, device_id = device.device_id })
     if not committed then return nil, "authentication success could not be recorded: " .. tostring(commitError) end
-
-    local activeSessions = self:_pruneSessions()
-    if activeSessions >= self.maxSessions then
-        local deleted, deleteError = self.db:commit({
-            { op = "delete", table = "auth_challenges", key = device.session_id },
-        }, { type = "auth_session_capacity_rejected", user_id = user.user_id })
-        if not deleted then return nil, deleteError end
-        return nil, "user authentication session capacity reached"
-    end
 
     local serverProof = self.crypto.hmacSha256(serverKey,
         "NOVA-AUTH-SERVER-SIGNATURE-V1\0" .. challenge.auth_message)
