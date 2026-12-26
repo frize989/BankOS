@@ -100,8 +100,8 @@ end
 
 local bootConfig = loadBootConfig()
 if bootConfig and bootConfig.auto_start == true then
-    if bootConfig.role == "diagnostic_server" then
-        runScript("src/server/main.lua", "AUTO-START — PING-ONLY DIAGNOSTIC SERVER")
+    if bootConfig.role == "central_server" then
+        runScript("src/server/main.lua", "AUTO-START — CENTRAL BANKOS SERVER")
         return
     elseif bootConfig.role == "diagnostic_client" then
         runScript("src/client/ping.lua", "AUTO-START — NETWORK PING")
@@ -120,7 +120,7 @@ while true do
     print("Version " .. VERSION .. " | CC:Tweaked")
     print("Updater check runs before this launcher on every boot.")
     print(string.rep("-", 40))
-    print("1. Start diagnostic server (ping only)")
+    print("1. Start central BankOS server")
     print("2. Run authenticated device ping")
     print("3. NOVA ADMIN signed-command console")
     print("4. Import signed device enrollment (pending)")
@@ -139,7 +139,7 @@ while true do
     local choice = read()
 
     if choice == "1" then
-        runScript("src/server/main.lua", "PING-ONLY DIAGNOSTIC SERVER")
+        runScript("src/server/main.lua", "CENTRAL BANKOS SERVER")
     elseif choice == "2" then
         runScript("src/client/ping.lua", "AUTHENTICATED DEVICE PING")
     elseif choice == "3" then
