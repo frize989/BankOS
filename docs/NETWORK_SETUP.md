@@ -1,6 +1,6 @@
 # Network Diagnostic Setup
 
-This guide brings up the early authenticated device channel and a ping-only server. After copying files to a computer, boot into the NOVA menu with startup.lua; the menu exposes the setup and diagnostic scripts. It does not configure production banking, customer login, or payment operations.
+This guide brings up the authenticated device channel, separate user login, server-side RBAC, and the early central ledger service. After copying files to a computer, boot into the NOVA menu with startup.lua; the menu exposes setup and banking diagnostics. This is still an early development system, not production banking.
 
 ## 1. Prepare the central server
 
@@ -77,7 +77,48 @@ Paste the complete one-line JSON envelope into the local NOVA ADMIN console. Onl
 
 The console does not accept unsigned commands. It currently has no destructive confirmation-token provider, so destructive operations such as process stop, device disable, and device revoke intentionally fail closed. Do not remove that guard to make a command work.
 
-## 4. Start the diagnostic server
+## 4. Initialize user authentication
+
+After the central database exists, initialize the durable authentication challenge counter once:
+
+~~~text
+lua src/server/initialize_auth.lua
+~~~
+
+Do not delete or recreate the database to reset authentication counters. A missing counter state is a maintenance condition.
+
+## 5. Provision a user credential
+
+On a trusted workstation, create a customer passphrase verifier bundle:
+
+~~~powershell
+python tools/provision_user_credential.py --user-id customer_001 --display-name "Customer One" --role customer --output customer_001.user-credential.json
+~~~
+
+The tool prompts for a passphrase twice. Use a unique passphrase of at least 16 characters. The plaintext passphrase is never written to the file; the bundle contains a random salt and SCRAM-style verifier keys. The default 20,000 PBKDF2 iterations must be benchmarked on the target CC:Tweaked computer; raising the value improves offline guessing resistance but increases login CPU time.
+
+Transfer the bundle securely to /data/user-enrollments/customer_001.json on the server and import it:
+
+~~~text
+lua src/server/import_user.lua
+~~~
+
+Review pending credentials:
+
+~~~text
+lua src/server/pending_users.lua
+~~~
+
+Approve a customer only with a primary-signed NOVA ADMIN command:
+
+~~~powershell
+$now = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+python tools/sign_admin_command.py --private-key admin-keys/admin-signing-private.pem --installation-id YOUR_INSTALLATION_ID --admin-id YOUR_ADMIN_ID --command-id approve-customer-001 --issued-at $now --expires-at "$($now + 30000)" --operation user.enroll.approve --target customer_001 --params-json '{"assigned_role":"customer"}' --output approve-customer-001.admin-command.json
+~~~
+
+Paste the complete envelope into the local NOVA ADMIN console. The approved role must match the role requested in the credential bundle. Banker credentials require an explicitly requested banker role and a primary approval; banker logins work only from an approved banker device.
+
+## 6. Start the central server
 
 On the central computer:
 
@@ -85,11 +126,11 @@ On the central computer:
 lua src/server/main.lua
 ~~~
 
-The server opens attached Rednet modems and accepts authenticated device sessions. Its only successful application operation is system.ping; all other message types receive operation_not_enabled. It does not call bank_service.lua or the ledger.
+The server opens attached Rednet modems and accepts authenticated device sessions. It supports system.ping, user authentication challenge/proof/logout, and the early bank_service operations account.balance, account.open, transaction.history, and transaction.transfer. Every financial request requires both an active device session and a separate active user session. User roles, account ownership, request schemas, and per-user operation rate limits are checked server-side.
 
-The server requires an existing healthy database and /keys/server-x25519-runtime.hex. It never initializes a missing database or counter record during normal startup.
+The server requires an existing healthy database, initialized auth_meta counter, active device registry, and /keys/server-x25519-runtime.hex. It never initializes a missing database or authentication counter during normal startup.
 
-## 5. Prepare the device client
+## 7. Prepare the device client
 
 Copy config/client.example.lua to /config/bankos-client.lua and set:
 - the installation ID,
@@ -105,13 +146,19 @@ lua src/client/initialize_counters.lua
 
 This script refuses to overwrite an existing journal and asks for a typed confirmation. Never copy a counter journal between devices or reset it to fix a connection problem.
 
-Run the diagnostic ping:
+Run the customer/banker terminal:
+
+~~~text
+lua src/client/banking_terminal.lua
+~~~
+
+The terminal performs device authentication, then SCRAM-style user challenge-response. Customers on ATM/shop devices can view their own balances and history and transfer from their own accounts. Bankers on banker devices can view account data and open accounts for active customers. Merchant operations are not enabled. The terminal does not create initial funds; account funding/deposits are not implemented yet.
+
+The separate ping utility remains available:
 
 ~~~text
 lua src/client/ping.lua
 ~~~
-
-A successful result confirms the device handshake, server proof, encrypted request/response frame, and the server's diagnostic handler. It does not prove that customer authentication, banker authentication, financial authorization, or transfers work.
 
 ## Optional automatic diagnostic startup
 
@@ -119,10 +166,12 @@ By default, nova.lua shows its interactive menu on every boot. To automatically 
 
 ## Current limitations
 
-- Device enrollment is imported from a file, not sent over Rednet.
+- Device and user enrollment are imported from local files, not submitted over Rednet.
 - The admin console is local-only; signed commands are not transported over Rednet.
-- The admin confirmation-token workflow is not implemented. Destructive commands fail closed.
-- The Rednet adapters are started manually, not by the role boot process.
+- The admin confirmation-token workflow is not implemented. Destructive admin commands fail closed.
+- User registration uses a SCRAM-style challenge-response but is an early implementation; PBKDF2 login performance must be benchmarked in-game.
+- Password reset, credential recovery, customer card/PIN workflows, banker second-person approval, merchant payments, deposits, cash withdrawals, and initial account funding are not implemented.
+- The Rednet server is launched manually or through optional local diagnostic auto-start, not by a production role supervisor.
 - Static-static X25519 has no forward secrecy. CC:Tweaked files are not secure key storage.
 - The append-only database hash chain has no anti-rollback guarantee.
-- The protocol and transport tests are committed smoke tests; they have not been run in Minecraft.
+- The protocol and service tests are committed smoke tests; they have not been run in Minecraft.
