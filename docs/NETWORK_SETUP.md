@@ -1,4 +1,4 @@
-# Network Diagnostic Setup
+# Central BankOS Server and Client Setup
 
 This guide brings up the authenticated device channel, separate user login, server-side RBAC, and the early central ledger service. After copying files to a computer, boot into the NOVA menu with startup.lua; the menu exposes setup and banking diagnostics. This is still an early development system, not production banking.
 
@@ -144,7 +144,7 @@ The device must have /keys/device-x25519-runtime.hex. Initialize the per-device 
 lua src/client/initialize_counters.lua
 ~~~
 
-This script refuses to overwrite an existing journal and asks for a typed confirmation. Never copy a counter journal between devices or reset it to fix a connection problem.
+This script refuses to overwrite an existing journal and asks for a typed confirmation. New counter journals also initialize the durable request ID counter. Existing devices whose journals predate this field must run lua src/client/migrate_request_counter.lua once from the NOVA menu; the migration preserves handshake counters and does not reset them. Never copy a counter journal between devices or reset it to fix a connection problem.
 
 Run the customer/banker terminal:
 
@@ -152,7 +152,7 @@ Run the customer/banker terminal:
 lua src/client/banking_terminal.lua
 ~~~
 
-The terminal performs device authentication, then SCRAM-style user challenge-response. Customers on ATM/shop devices can view their own balances and history and transfer from their own accounts. Bankers on banker devices can view account data and open accounts for active customers. Merchant operations are not enabled. The terminal does not create initial funds; account funding/deposits are not implemented yet.
+The terminal performs device authentication, then SCRAM-style user challenge-response. Customers on ATM/shop devices can view their own balances and history and transfer from their own accounts. Bankers on banker devices can view account data and open accounts for active customers. Merchant operations are not enabled. Transfers display a preview and require typing TRANSFER. The client durably saves the exact payload and a generated request ID before sending; after a timeout, use Reconcile pending transfer and never invent a new ID for the same payment. The terminal does not create initial funds; account funding/deposits are not implemented yet.
 
 The separate ping utility remains available:
 
@@ -171,7 +171,7 @@ By default, nova.lua shows its interactive menu on every boot. To automatically 
 - The admin confirmation-token workflow is not implemented. Destructive admin commands fail closed.
 - User registration uses a SCRAM-style challenge-response but is an early implementation; PBKDF2 login performance must be benchmarked in-game.
 - Password reset, credential recovery, customer card/PIN workflows, banker second-person approval, merchant payments, deposits, cash withdrawals, and initial account funding are not implemented.
-- The Rednet server is launched manually or through optional local diagnostic auto-start, not by a production role supervisor.
+- The Rednet server is launched manually or through optional local central_server auto-start, not by a production role supervisor.
 - Static-static X25519 has no forward secrecy. CC:Tweaked files are not secure key storage.
 - The append-only database hash chain has no anti-rollback guarantee.
 - The protocol and service tests are committed smoke tests; they have not been run in Minecraft.
