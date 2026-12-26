@@ -23,7 +23,7 @@ function CounterStore.initialize(database)
             op = "put",
             table = TABLE_NAME,
             key = RECORD_KEY,
-            value = { client_counter = 0, server_counter = 0 },
+            value = { client_counter = 0, server_counter = 0, request_counter = 0 },
         },
     }, { type = "network_counter_initialize" })
     if not committed then return nil, commitError end
@@ -78,12 +78,50 @@ function CounterStore:acceptServer(counter)
     return true
 end
 
+function CounterStore:migrateRequestCounter()
+    local state, loadError = self:_load()
+    if not state then return nil, loadError end
+    if state.request_counter ~= nil then
+        if not validCounter(state.request_counter) then
+            return nil, "request counter is malformed; manual recovery required"
+        end
+        return nil, "request counter already exists"
+    end
+    state.request_counter = 0
+    local committed, commitError = self.database:commit({
+        { op = "put", table = TABLE_NAME, key = RECORD_KEY, value = state },
+    }, { type = "network_request_counter_migration", counter = 0 })
+    if not committed then return nil, commitError end
+    return true
+end
+
+function CounterStore:nextRequestId(deviceId)
+    if type(deviceId) ~= "string" or not deviceId:match("^dev%-%x+$") then
+        return nil, "valid provisioned device ID required"
+    end
+    local state, loadError = self:_load()
+    if not state then return nil, loadError end
+    if not validCounter(state.request_counter) then
+        return nil, "durable request counter missing or malformed; run explicit counter migration"
+    end
+    if state.request_counter >= MAX_COUNTER then return nil, "request counter exhausted" end
+    local nextValue = state.request_counter + 1
+    state.request_counter = nextValue
+    local committed, commitError = self.database:commit({
+        { op = "put", table = TABLE_NAME, key = RECORD_KEY, value = state },
+    }, { type = "network_request_counter", counter = nextValue, device_id = deviceId })
+    if not committed then return nil, commitError end
+    local fingerprint = deviceId:sub(5):lower()
+    return "req-" .. fingerprint .. "-" .. tostring(nextValue)
+end
+
 function CounterStore:status()
     local state, loadError = self:_load()
     if not state then return nil, loadError end
     return {
         client_counter = state.client_counter,
         server_counter = state.server_counter,
+        request_counter = state.request_counter,
     }
 end
 
