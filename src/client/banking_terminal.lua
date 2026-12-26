@@ -74,6 +74,8 @@ local client = RednetClient.new({
 local AuthClient = dofile("/lib/auth_client.lua")
 local authClient = AuthClient.new({ crypto = Crypto })
 
+local loggedIn = false
+
 local function request(payload, messageType)
     local response, responseType = client:request(payload, messageType)
     if not response then
@@ -84,6 +86,10 @@ local function request(payload, messageType)
     if response.ok ~= true then
         print("Server rejected request: " .. tostring(response.error))
         if response.detail and response.detail ~= "" then print(tostring(response.detail)) end
+        if response.error == "login_required" then
+            loggedIn = false
+            client:close()
+        end
         return nil, response.error
     end
     return response, responseType
@@ -130,6 +136,12 @@ local function login()
     return true
 end
 
+local function pause()
+    print("")
+    write("Press Enter...")
+    read()
+end
+
 local function printBalance()
     write("Account ID: ")
     local accountId = read()
@@ -139,12 +151,6 @@ local function printBalance()
         print("Status: " .. tostring(response.data.status))
     end
     pause()
-end
-
-local function pause()
-    print("")
-    write("Press Enter...")
-    read()
 end
 
 local function showHistory()
@@ -193,7 +199,6 @@ local function transfer()
     pause()
 end
 
-local loggedIn = false
 while true do
     term.clear()
     term.setCursorPos(1, 1)
