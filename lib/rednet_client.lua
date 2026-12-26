@@ -13,7 +13,8 @@ function RednetClient.new(options)
         and type(options.sessionClient.open) == "function",
         "authenticated session client required")
     assert(type(options.serverId) == "number" and options.serverId >= 0
-        and options.serverId % 1 == 0, "valid Rednet server computer ID required")
+        and options.serverId <= 65535 and options.serverId % 1 == 0,
+        "valid Rednet server computer ID required")
     local self = setmetatable({}, RednetClient)
     self.sessionClient = options.sessionClient
     self.serverId = options.serverId
