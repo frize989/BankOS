@@ -268,7 +268,22 @@ function Ledger:listTransactions(accountId, limit)
         for _, entry in ipairs(tx.entries or {}) do
             if entry.account_id == accountId then matches = true; break end
         end
-        if matches then result[#result + 1] = tx end
+        if matches then
+            if type(tx.id) ~= "string" or type(tx.entries) ~= "table"
+                or type(tx.amount) ~= "number" or tx.amount % 1 ~= 0
+                or type(tx.currency) ~= "string" or type(tx.created_at) ~= "number" then
+                return nil, "transaction history record is malformed"
+            end
+            result[#result + 1] = {
+                id = tx.id,
+                request_id = tx.request_id,
+                from_account = tx.entries[1] and tx.entries[1].account_id or nil,
+                to_account = tx.entries[2] and tx.entries[2].account_id or nil,
+                amount = tx.amount,
+                currency = tx.currency,
+                created_at = tx.created_at,
+            }
+        end
     end
     table.sort(result, function(a, b)
         if a.created_at == b.created_at then return a.id < b.id end
