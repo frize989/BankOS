@@ -12,13 +12,13 @@ Current allowlisted request types:
 
 Every request is passed through the injected authorization callback. The callback must check current session validity, device status, user status, permission grants, account ownership/scope, account state, and any limits relevant to the operation. The optional rate-limit callback fails closed when it rejects or throws.
 
-Generic Rednet transport adapters exist in lib/rednet_server.lua and lib/rednet_client.lua. The manually launched src/server/main.lua bootstrap uses them for system.ping only. The client diagnostic is src/client/ping.lua. Enrollment JSON can be imported locally with src/server/import_enrollment.lua and approved by a primary-signed command in src/server/admin_console.lua. These scripts are not launched by the BankOS boot flow and do not authenticate a customer or banker. A trusted application session layer and production authorization are still required before financial requests can be routed.
+Generic Rednet adapters exist in lib/rednet_server.lua and lib/rednet_client.lua. The manually launched src/server/main.lua now connects them to user authentication and the internal bank service. A device must first establish the encrypted X25519 session, then complete a SCRAM-style user challenge-response. The Auth service issues one-time challenges from a durable monotonic counter, stores only StoredKey/ServerKey verifier material, consumes each proof challenge once, applies five-attempt lockout, and keeps authenticated user sessions in memory. Server restart invalidates both network and user sessions. The client terminal is src/client/banking_terminal.lua. Device and user enrollment remain local file imports approved by a primary-signed NOVA ADMIN command.
 
 ## Device enrollment registry
 
 `lib/device_registry.lua` accepts a device-signed enrollment proof, derives a stable device ID from the Ed25519 public-key fingerprint, and stores the request as pending. An authenticated administrator can approve it with an assigned role, disable/re-enable it, or revoke it. Approval atomically initializes the server-side network replay counters alongside activation and audit state. Registry state changes share one journal commit.
 
-The signed request can be created offline with tools/sign_device_enrollment.py, then imported with src/server/import_enrollment.lua. The Ed25519 signing private key stays offline. The live static-X25519 protocol requires the device's X25519 private key to be imported into protected endpoint storage, with the server public key pinned out-of-band. A primary-signed admin command approves the imported pending request. The handshake, directional session keys, replay counters, encrypted frames, and ping-only transport bootstrap exist; they are not connected to the banking handler.
+Device enrollment is signed offline with tools/sign_device_enrollment.py, imported with src/server/import_enrollment.lua, and approved by NOVA ADMIN. User credentials are provisioned offline with tools/provision_user_credential.py; the passphrase is never stored, and only the SCRAM verifier bundle is imported into pending state with src/server/import_user.lua. A primary-signed user.enroll.approve command activates the credential. The server verifies each user proof after device authentication, then applies Authorization:authorize for every bank request.
 
 ## Journal and ledger
 
@@ -70,10 +70,11 @@ The example intentionally denies all requests until real authorization is instal
 
 ## Known gaps
 
-- No automatic role bootstrap, finished application message router, customer/banker login, or bank-service integration. The diagnostic server accepts only system.ping; it is not a complete banking server.
-- No customer login, PIN/card authentication, banker login, or session registry.
-- No production RBAC policy or ownership implementation.
+- The current user authentication is an early SCRAM-style password implementation, not a reviewed production PAKE. It needs independent cryptographic review, performance testing, password reset/recovery, and stronger user rate limiting.
+- PBKDF2 is performed in CC:Tweaked Lua at login; the configured iteration count must be benchmarked on actual computers. A high iteration count can make the terminal slow.
+- Customer login is passphrase-based; card/PIN authentication, MFA, customer recovery, and banker second-person approval are not implemented.
+- Merchant role can authenticate on shop devices, but merchant payment operations are not implemented.
 - No funding, cash deposit/withdrawal, fee, refund, or merchant settlement workflows.
 - No database snapshots, compaction, restore, or anti-rollback.
 - No power-loss guarantees until tested in the target Minecraft/mod version.
-- No actual in-game test execution has been reported.
+- Initial end-to-end auth/authorization smoke tests are committed but have not been executed in Minecraft.
