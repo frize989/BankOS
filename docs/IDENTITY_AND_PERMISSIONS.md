@@ -16,7 +16,7 @@ UNPROVISIONED -> ENROLLMENT_PENDING -> REGISTERED -> ACTIVE
                                       -> REVOKED
 
 1. Installer creates a random installation-local device identifier and an enrollment request.
-2. Device generates/imports its own identity key only through the approved crypto provider.
+2. Device identity keys are generated offline. The Ed25519 signing key stays offline; the device X25519 private key is securely imported to the endpoint runtime for authenticated transport.
 3. Installer records role as a requested role, not an authorized role.
 4. Device contacts the configured server and submits its enrollment request.
 5. Server marks it pending and grants no financial or administrative permissions.
@@ -32,12 +32,12 @@ Copying a device data folder must not create a second trusted device. If a priva
 
 `lib/device_registry.lua` implements a first enrollment registry layer. A device submits its Ed25519 public key, X25519 public key, requested role, computer ID, software version, provisioning ID, installation ID, and an Ed25519 proof over the canonical request. The server derives the device ID from the signing public-key fingerprint and stores the device as `pending`.
 
-The request signature proves possession of the offline-provisioned Ed25519 private key. It does not authenticate a Rednet session, encrypt traffic, or authorize the requested role. The server administrator must approve the pending device and assign its actual role. The registry supports disable, re-enable, and terminal revoke transitions with permission checks and journaled audit events.
+The request signature proves possession of the offline-provisioned Ed25519 private key and binds the device's Ed25519 and X25519 public keys. It does not itself authenticate a Rednet session or authorize the requested role. The server administrator must approve the pending device and assign its actual role. The registry supports disable, re-enable, and terminal revoke transitions with permission checks and journaled audit events. The live network protocol uses the registered X25519 key for static Diffie-Hellman and HMAC handshake proof; it does not use the Ed25519 signing key at runtime.
 
 Create keys and signed enrollment requests on a trusted workstation:
 
 ```powershell
-python tools/provision_device_keys.py --output-dir device-keys
+python tools/provision_device_keys.py --output-dir device-keys --export-x25519-runtime-hex
 python tools/sign_device_enrollment.py --ed25519-private-key device-keys/device-ed25519-private.pem --ed25519-public-hex YOUR_ED25519_PUBLIC_HEX --x25519-public-hex YOUR_X25519_PUBLIC_HEX --installation-id YOUR_INSTALLATION_ID --requested-role atm --computer-id 42 --software-version 0.1.0-dev --provisioning-id atm-lobby-01 --output atm-lobby-01.enrollment.json
 ```
 
