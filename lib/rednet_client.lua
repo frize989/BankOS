@@ -1,0 +1,112 @@
+-- Rednet client transport for BankOS authenticated device sessions.
+local RednetClient = {}
+RednetClient.__index = RednetClient
+
+local PROTOCOL = "bankos_secure_v1"
+
+function RednetClient.new(options)
+    options = options or {}
+    assert(type(options.sessionClient) == "table"
+        and type(options.sessionClient.begin) == "function"
+        and type(options.sessionClient.finish) == "function"
+        and type(options.sessionClient.seal) == "function"
+        and type(options.sessionClient.open) == "function",
+        "authenticated session client required")
+    assert(type(options.serverId) == "number" and options.serverId >= 0
+        and options.serverId % 1 == 0, "valid Rednet server computer ID required")
+    local self = setmetatable({}, RednetClient)
+    self.sessionClient = options.sessionClient
+    self.serverId = options.serverId
+    self.timeout = options.timeout or 5
+    self.maxHelloBytes = options.maxHelloBytes or 4096
+    self.maxWireBytes = options.maxWireBytes or 140000
+    self.clock = options.clock or function() return os.epoch("utc") end
+    self.connected = false
+    assert(self.timeout >= 1 and self.timeout <= 60, "timeout must be 1..60 seconds")
+    return self
+end
+
+function RednetClient:_send(envelope, maximum)
+    local ok, encoded = pcall(textutils.serializeJSON, envelope)
+    if not ok or type(encoded) ~= "string" or #encoded > maximum then
+        return nil, "cannot encode or send oversized message"
+    end
+    local sent, sendError = rednet.send(self.serverId, encoded, PROTOCOL)
+    if sent ~= true then return nil, tostring(sendError or "Rednet send failed") end
+    return true
+end
+
+function RednetClient:_receive(timeout, maximum)
+    local deadline = self.clock() + timeout * 1000
+    while true do
+        local remaining = (deadline - self.clock()) / 1000
+        if remaining <= 0 then return nil, "timeout waiting for server response" end
+        local sender, rawMessage = rednet.receive(PROTOCOL, remaining)
+        if sender == nil then return nil, "timeout waiting for server response" end
+        if sender == self.serverId then
+            if type(rawMessage) ~= "string" or #rawMessage > maximum then
+                return nil, "invalid or oversized server response"
+            end
+            local ok, envelope = pcall(textutils.unserializeJSON, rawMessage)
+            if not ok or type(envelope) ~= "table" or envelope.protocol ~= PROTOCOL then
+                return nil, "malformed server response"
+            end
+            return envelope
+        end
+    end
+end
+
+function RednetClient:connect(timeout)
+    if type(rednet) ~= "table" or type(rednet.send) ~= "function"
+        or type(rednet.receive) ~= "function" then
+        return nil, "Rednet API unavailable"
+    end
+    local hello, helloError = self.sessionClient:begin()
+    if not hello then self.connected = false; return nil, helloError end
+    local sent, sendError = self:_send(hello, self.maxHelloBytes)
+    if not sent then self.connected = false; return nil, sendError end
+
+    local welcome, receiveError = self:_receive(timeout or self.timeout, self.maxHelloBytes)
+    if not welcome then self.connected = false; return nil, receiveError end
+    local session, finishError = self.sessionClient:finish(welcome)
+    if not session then self.connected = false; return nil, finishError end
+    self.connected = true
+    return session
+end
+
+function RednetClient:request(payload, messageType, timeout)
+    if not self.connected then
+        local session, connectError = self:connect(timeout)
+        if not session then return nil, connectError end
+    end
+    local frame, sealError = self.sessionClient:seal(payload, messageType)
+    if not frame then return nil, sealError end
+    local sent, sendError = self:_send(frame, self.maxWireBytes)
+    if not sent then return nil, sendError end
+
+    local responseFrame, receiveError = self:_receive(timeout or self.timeout, self.maxWireBytes)
+    if not responseFrame then
+        return nil, "request outcome unknown: " .. tostring(receiveError)
+    end
+    local response, responseType = self.sessionClient:open(responseFrame)
+    if not response then
+        return nil, responseType or "server response authentication failed"
+    end
+    return response, responseType
+end
+
+function RednetClient:reconnect(timeout)
+    self.connected = false
+    self.sessionClient:close()
+    return self:connect(timeout)
+end
+
+function RednetClient:close()
+    self.connected = false
+    if type(self.sessionClient.close) == "function" then
+        self.sessionClient:close()
+    end
+    return true
+end
+
+return RednetClient
