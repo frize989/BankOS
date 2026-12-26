@@ -37,6 +37,7 @@ BankOS/
   - server/admin_console.lua — local signed admin command console
   - server/main.lua — manually launched ping-only diagnostic server
   - client/initialize_counters.lua — explicit local counter journal initialization
+  - client/migrate_request_counter.lua — preserve old handshake counters while adding request-ID counter
   - client/ping.lua — authenticated device network diagnostic
   - client/banking_terminal.lua — SCRAM user login and role-limited banking terminal
   - supervisor.lua — cooperative BankOS service lifecycle
