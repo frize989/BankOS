@@ -43,7 +43,7 @@ python tools/sign_device_enrollment.py --ed25519-private-key device-keys/device-
 
 The first tool generates separate Ed25519 and X25519 keys with OpenSSL. The second signs the public enrollment metadata. Private keys stay offline; only their public keys and the signed request are imported. Keep the private files in encrypted storage with a secure backup. The `.gitignore` excludes the generated key directory and enrollment artifacts.
 
-Enrollment import is currently a local file workflow, not a Rednet enrollment endpoint. The signed-command admin console can approve a pending device. The device/session protocol checks active status on each server frame, but device authentication alone is not sufficient to accept financial requests.
+Enrollment import is currently a local file workflow, not a Rednet enrollment endpoint. The signed-command admin console can approve a pending device after reviewing its metadata with src/server/pending_enrollments.lua. The device/session protocol checks active status on each server frame, but device authentication alone is not sufficient to accept financial requests.
 
 ## NOVA ADMIN lifecycle
 1. Create: initialize the first administrator through a local, owner-controlled bootstrap ceremony while the server is in an uninitialized administrative state.
