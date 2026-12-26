@@ -103,8 +103,16 @@ local function validMessageType(value)
     return validText(value, 64, "^[a-z][a-z0-9_.%-]*$")
 end
 
+local function isJsonObject(value)
+    if type(value) ~= "table" then return false end
+    for key in pairs(value) do
+        if type(key) ~= "string" then return false end
+    end
+    return true
+end
+
 local function sealFrame(options, session, direction, payload, messageType)
-    if type(payload) ~= "table" then return nil, "payload must be a JSON object" end
+    if not isJsonObject(payload) then return nil, "payload must be a JSON object" end
     if not validMessageType(messageType) then return nil, "invalid message type" end
     if session.sendSequence >= MAX_COUNTER then return nil, "session send sequence exhausted" end
 
@@ -167,7 +175,7 @@ local function openFrame(options, session, direction, frame)
     -- An authenticated frame consumes its sequence even if its JSON body is malformed.
     session.receiveSequence = frame.sequence
     local ok, payload = pcall(textutils.unserializeJSON, plaintext)
-    if not ok or type(payload) ~= "table" then return nil, "authenticated payload is not a JSON object" end
+    if not ok or not isJsonObject(payload) then return nil, "authenticated payload is not a JSON object" end
     return payload, frame.message_type
 end
 
@@ -275,10 +283,11 @@ function Client:finish(welcome)
         return nil, proofError or "server identity proof rejected"
     end
 
-    local accepted, acceptError = pcall(self.counterStore.acceptServer, self.counterStore, welcome.server_counter)
-    if not accepted or acceptError ~= true then
+    local accepted, acceptResult, acceptError = pcall(
+        self.counterStore.acceptServer, self.counterStore, welcome.server_counter)
+    if not accepted or acceptResult ~= true then
         self.pending = nil
-        return nil, "durable server counter update failed: " .. tostring(acceptError)
+        return nil, "durable server counter update failed: " .. tostring(accepted and acceptError or acceptResult)
     end
 
     local keys, deriveError = deriveSession(self.crypto, pending.shared, welcomeJson)
@@ -488,9 +497,10 @@ function Server:_getActiveSession(sessionId)
     local session = self.sessions[sessionId:lower()]
     if not session then return nil, "session expired, unknown, or server restarted" end
     local device = self.deviceRegistry:get(session.deviceId)
-    if type(device) ~= "table" or device.status ~= "active" then
+    if type(device) ~= "table" or device.status ~= "active"
+        or device.installation_id ~= self.installationId then
         self.sessions[session.id] = nil
-        return nil, "device is disabled or revoked"
+        return nil, "device is disabled, revoked, or outside this installation"
     end
     return session, device
 end
@@ -503,7 +513,7 @@ function Server:open(frame)
     if not payload then return nil, messageType end
     return payload, {
         device_id = session.deviceId,
-        device_role = session.deviceRole,
+        device_role = deviceOrError.assigned_role,
         session_id = session.id,
         message_type = messageType,
     }
