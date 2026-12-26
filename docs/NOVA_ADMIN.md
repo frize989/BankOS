@@ -6,7 +6,7 @@ The initial registry is created locally on the BankOS server by lua src/server/b
 The administrator ID is derived from the first 12 bytes of SHA-256(public key). It is an identifier, not a secret.
 
 ## Delegated administrators
-Only the primary NOVA ADMIN can use the registry management API to grant or revoke delegated administrators. Delegated permissions are limited to process list/status/stop/force-stop/restart and session termination. System-wide actions and credential management are not delegable. The primary key cannot be revoked through the ordinary delegated revocation method; a separate recovery ceremony is required.
+Only the primary NOVA ADMIN can use the registry management API to grant or revoke delegated administrators. Delegated permissions can include process list/status/stop/force-stop/restart, session termination, and selected device lifecycle operations. System-wide actions and credential management are not delegable. The primary key cannot be revoked through the ordinary delegated revocation method; a separate recovery ceremony is required.
 
 ## Signing commands offline
 The operator can sign a command envelope on a trusted workstation with `tools/sign_admin_command.py` and an Ed25519 private PEM key. Example:
@@ -27,7 +27,7 @@ Destructive commands require a short-lived confirmation token and an injected se
 
 `forceStop` detaches the registered handler. It does not kill an arbitrary Lua program, Minecraft process, or Windows process. Handlers must never block on `os.pullEvent` or perform long synchronous work. The updater and bootloader are outside the remotely managed service set.
 
-`lib/admin_dispatch.lua` connects the verifier to the cooperative supervisor. `lib/admin_console.lua` provides a local console that accepts signed JSON envelopes only; it does not offer unsigned bypass commands. Wire the registry callback as `function(op, params, actor) return registry:handleCommand(op, params, actor) end`. It implements process list/status/stop/force-stop/restart and exposes callback hooks for session termination, device lifecycle, administrator registry changes, and system control. The local console currently wires device approval/enable/disable/revoke to the registry, but destructive commands fail closed because a confirmation-token verifier is not configured. Device approval is primary-only.
+`lib/admin_dispatch.lua` connects the verifier to the cooperative supervisor. `lib/admin_console.lua` provides a local console that accepts signed JSON envelopes only; it does not offer unsigned bypass commands. Wire the registry callback as `function(op, params, actor) return registry:handleCommand(op, params, actor) end`. It implements process list/status/stop/force-stop/restart and exposes callback hooks for session termination, device lifecycle, administrator registry changes, and system control. The local console wires device approval/enable/disable/revoke to the registry. Device approval is primary-only. Destructive commands, including process stop and device disable/revoke, fail closed because a confirmation-token verifier is not configured; no confirmation bypass is provided.
 
 ## In-game smoke tests
 Run on a disposable CC:Tweaked computer after installing the repository files:
