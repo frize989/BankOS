@@ -49,11 +49,11 @@ Enrollment import is currently a local file workflow, not a Rednet enrollment en
 
 User passphrases are converted offline into SCRAM-style verifier bundles by tools/provision_user_credential.py. The bundle contains a random salt, PBKDF2 parameters, StoredKey, and ServerKey; it does not contain the plaintext passphrase. Importing the bundle creates a pending user. Only a primary-signed user.enroll.approve command can activate the user and assign the requested role.
 
-The device must authenticate first. The user then completes a separate one-time challenge-response bound to the device's current encrypted session. Passphrases are processed locally by lib/auth_client.lua and are never transmitted. The server consumes the challenge, applies five failed-proof attempts followed by a five-minute lockout, and stores the authenticated user session in memory only. Disabling, re-enabling, or revoking a user increments auth_epoch and invalidates earlier user sessions.
+The device must authenticate first. The user then completes a separate one-time challenge-response bound to the device's current encrypted session. Passphrases are processed locally by lib/auth_client.lua and are never transmitted. The server consumes the challenge, applies five failed-proof attempts followed by a five-minute lockout, and stores the authenticated user session in memory only. Disabling, re-enabling, or revoking a user increments auth_epoch and invalidates earlier user sessions. Accounts whose owner is no longer an active customer in this installation are filtered from account lists and denied for read/transfer operations.
 
 Current policy:
-- Customer: ATM or shop device; may read only accounts owned by their NOVA ID and transfer only from their own active accounts.
-- Banker: banker device; may open accounts for active customers and read account/history records. Banker transfers are disabled.
+- Customer: ATM or shop device; may list/read only active accounts owned by their NOVA ID and transfer only from their own active accounts.
+- Banker: banker device; may list active customer accounts, open accounts for active customers, and read active account/history records. Banker transfers are disabled.
 - Merchant: shop device; login is available, but payment operations are not implemented.
 
 lib/authorization.lua checks user session validity, role permissions, and account ownership for every bank_service operation. Client-supplied request fields cannot override owner or role values. PBKDF2 runs in CC:Tweaked Lua during login; benchmark the configured iteration count on target hardware. Password reset and account recovery are not implemented.
