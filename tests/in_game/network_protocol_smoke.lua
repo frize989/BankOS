@@ -110,17 +110,17 @@ assert(afterTamper.action == "tamper-check")
 
 -- A new server process loses RAM sessions but keeps durable handshake counters.
 local oldSessionId = clientSession.session_id
+local oldFrame = assert(client:seal({ action = "old-session" }, "test.ping"))
+assert(oldFrame.session_id == oldSessionId)
 client:close()
-local hello2 = assert(client:begin())
 local restartedServer = Protocol.newServer(serverOptions)
+local oldAccepted, oldError = restartedServer:open(oldFrame)
+assert(not oldAccepted and oldError:find("unknown"))
+
+local hello2 = assert(client:begin())
 local welcome2 = assert(restartedServer:acceptHello(hello2))
 local clientSession2 = assert(client:finish(welcome2))
 assert(welcome2.server_counter == welcome.server_counter + 1)
-local oldFrame = assert(client:seal({ action = "old-session" }, "test.ping"))
-oldFrame.session_id = oldSessionId
-local oldAccepted = restartedServer:open(oldFrame)
-assert(not oldAccepted)
-
 local currentFrame = assert(client:seal({ action = "after-restart" }, "test.ping"))
 local currentPayload = assert(restartedServer:open(currentFrame))
 assert(currentPayload.action == "after-restart")
