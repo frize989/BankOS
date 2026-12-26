@@ -2,6 +2,8 @@
 data/
 keys/
 device-keys/
+server-keys/
+*.x25519-runtime.hex
 backups/
 *.key
 *.pem
