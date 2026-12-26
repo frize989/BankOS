@@ -15,7 +15,7 @@ UNPROVISIONED -> ENROLLMENT_PENDING -> REGISTERED -> ACTIVE
                                       -> DISABLED
                                       -> REVOKED
 
-1. Installer creates a random installation-local device identifier and an enrollment request.
+1. Installer generates offline device identity keys and an enrollment request; the server derives the stable device ID from the Ed25519 public-key fingerprint.
 2. Device identity keys are generated offline. The Ed25519 signing key stays offline; the device X25519 private key is securely imported to the endpoint runtime for authenticated transport.
 3. Installer records role as a requested role, not an authorized role.
 4. Installer transfers the offline-signed enrollment JSON to the server and imports it with the local enrollment utility.
@@ -41,9 +41,9 @@ python tools/provision_device_keys.py --output-dir device-keys --export-x25519-r
 python tools/sign_device_enrollment.py --ed25519-private-key device-keys/device-ed25519-private.pem --ed25519-public-hex YOUR_ED25519_PUBLIC_HEX --x25519-public-hex YOUR_X25519_PUBLIC_HEX --installation-id YOUR_INSTALLATION_ID --requested-role atm --computer-id 42 --software-version 0.1.0-dev --provisioning-id atm-lobby-01 --output atm-lobby-01.enrollment.json
 ```
 
-The first tool generates separate Ed25519 and X25519 keys with OpenSSL. The second signs the public enrollment metadata. Private keys stay offline; only their public keys and the signed request are imported. Keep the private files in encrypted storage with a secure backup. The `.gitignore` excludes the generated key directory and enrollment artifacts.
+The first tool generates separate Ed25519 and X25519 keys with OpenSSL. The Ed25519 signing private key stays offline and is used by the second tool to sign the public enrollment metadata. For network use, explicitly export the X25519 runtime scalar and securely transfer it to /keys on the endpoint; it must never be committed or pasted into chat. Keep both PEM backups encrypted and offline. The .gitignore excludes generated key directories, runtime key exports, and enrollment artifacts.
 
-Enrollment import is currently a local file workflow, not a Rednet enrollment endpoint. The signed-command admin console can approve a pending device after reviewing its metadata with src/server/pending_enrollments.lua. The device/session protocol checks active status on each server frame, but device authentication alone is not sufficient to accept financial requests.
+Enrollment import is currently a local file workflow, not a Rednet enrollment endpoint. The signed-command admin console can approve a pending device after reviewing its metadata with src/server/pending_enrollments.lua. The device/session protocol binds sessions to the Rednet sender ID observed at handshake and checks the device auth_epoch on every server frame. Device disable, re-enable, or revoke increments the epoch and invalidates prior sessions. Device authentication alone is not sufficient to accept financial requests.
 
 ## NOVA ADMIN lifecycle
 1. Create: initialize the first administrator through a local, owner-controlled bootstrap ceremony while the server is in an uninitialized administrative state.
