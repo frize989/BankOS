@@ -88,6 +88,18 @@ function BankService:handle(principal, request)
         if not allowed then return nil, reason end
         if type(request.account_id) ~= "string" then return nil, "account_id required" end
         return self.ledger:listTransactions(request.account_id, request.limit)
+
+    elseif request.type == "transaction.status" then
+        local fieldsOk, fieldsError = onlyFields(request, {
+            type = true, account_id = true, request_id = true,
+        })
+        if not fieldsOk then return nil, fieldsError end
+        local allowed, reason = self:_authorize(principal, "transaction.read", request)
+        if not allowed then return nil, reason end
+        if type(request.account_id) ~= "string" or not validRequestId(request.request_id) then
+            return nil, "account_id and valid request_id required"
+        end
+        return self.ledger:getRequestStatus(request.account_id, request.request_id)
     end
 
     return nil, "unsupported request type"
