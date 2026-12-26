@@ -6,12 +6,14 @@ Authorization.__index = Authorization
 local rolePermissions = {
     customer = {
         ["account.read"] = true,
+        ["account.list"] = true,
         ["transaction.read"] = true,
         ["transaction.transfer"] = true,
     },
     banker = {
         ["account.open"] = true,
         ["account.read"] = true,
+        ["account.list"] = true,
         ["transaction.read"] = true,
     },
     merchant = {},
@@ -44,6 +46,11 @@ function Authorization:authorize(principal, permission, request)
     local permissions = rolePermissions[principal.role]
     if not permissions or permissions[permission] ~= true then
         return false, "role does not grant " .. tostring(permission)
+    end
+
+    if permission == "account.list" then
+        return principal.role == "customer" or principal.role == "banker",
+            "role cannot list accounts"
     end
 
     if permission == "account.read" or permission == "transaction.read" then
