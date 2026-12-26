@@ -92,6 +92,8 @@ local authService = Auth.new({
     crypto = Crypto,
     installationId = config.installation_id,
     sessionTTL = config.user_session_ttl_ms or 300000,
+    maxSessions = config.user_max_sessions or 128,
+    maxPendingChallenges = config.auth_max_pending_challenges or 256,
 })
 
 local Ledger = dofile("/lib/ledger.lua")
@@ -110,6 +112,11 @@ local rateLimiter = RateLimiter.new({
     windowMs = config.bank_rate_window_ms or 10000,
     maxPerWindow = config.bank_requests_per_window or 20,
     maxBuckets = config.bank_rate_buckets or 1024,
+})
+local authRateLimiter = RateLimiter.new({
+    windowMs = config.auth_rate_window_ms or 60000,
+    maxPerWindow = config.auth_requests_per_window or 10,
+    maxBuckets = config.auth_rate_buckets or 1024,
 })
 local BankService = dofile("/lib/bank_service.lua")
 local bankService = BankService.new({
@@ -149,10 +156,29 @@ local transport = RednetServer.new({
         end
 
         if messageType == "auth.begin" then
+            for key in pairs(request) do
+                if key ~= "user_id" then return errorResponse("invalid_auth_begin_request") end
+            end
+            local authAllowed, authRateError = authRateLimiter:allow({
+                user_id = type(request.user_id) == "string" and request.user_id or "invalid",
+                device_id = devicePrincipal.device_id,
+            }, "auth")
+            if not authAllowed then return errorResponse("authentication_rate_limited", authRateError) end
             local challenge, authError = authService:begin(devicePrincipal, request)
             if not challenge then return errorResponse("authentication_rejected", authError) end
             return { ok = true, challenge = challenge }, "auth.challenge"
         elseif messageType == "auth.proof" then
+            for key in pairs(request) do
+                if key ~= "challenge_id" and key ~= "proof" then
+                    return errorResponse("invalid_auth_proof_request")
+                end
+            end
+            local pending = database:get("auth_challenges", devicePrincipal.session_id)
+            local authAllowed, authRateError = authRateLimiter:allow({
+                user_id = type(pending) == "table" and pending.user_id or "invalid",
+                device_id = devicePrincipal.device_id,
+            }, "auth")
+            if not authAllowed then return errorResponse("authentication_rate_limited", authRateError) end
             local result, authError = authService:finish(devicePrincipal, request)
             if not result then return errorResponse("authentication_rejected", authError) end
             return { ok = true, result = result }, "auth.result"
