@@ -89,11 +89,40 @@ local function loadPendingTransfer()
     end
     local ok, record = pcall(textutils.unserializeJSON, encoded)
     if not ok or type(record) ~= "table" or record.format ~= 1
+        or record.device_id ~= config.device_id
         or type(record.request_id) ~= "string"
         or type(record.payload) ~= "table"
         or record.payload.type ~= "transaction.transfer"
         or record.payload.request_id ~= record.request_id then
-        return nil, "pending transfer record is malformed; preserve it for manual review"
+        return nil, "pending transfer record is malformed or belongs to another device; preserve it for manual review"
+    end
+    local expectedPrefix = "req-" .. config.device_id:sub(5):lower() .. "-"
+    if record.request_id:sub(1, #expectedPrefix) ~= expectedPrefix then
+        return nil, "pending transfer request ID does not match this device"
+    end
+    local counterText = record.request_id:sub(#expectedPrefix + 1)
+    local counterValue = tonumber(counterText)
+    if not counterValue or counterValue < 1 or counterValue % 1 ~= 0
+        or tostring(counterValue) ~= counterText then
+        return nil, "pending transfer request counter is malformed"
+    end
+    for key in pairs(record.payload) do
+        if key ~= "type" and key ~= "request_id" and key ~= "from_account"
+            and key ~= "to_account" and key ~= "amount" and key ~= "currency" then
+            return nil, "pending transfer contains unexpected fields"
+        end
+    end
+    if type(record.payload.from_account) ~= "string"
+        or #record.payload.from_account < 1 or #record.payload.from_account > 48
+        or not record.payload.from_account:match("^[%w_%-]+$")
+        or type(record.payload.to_account) ~= "string"
+        or #record.payload.to_account < 1 or #record.payload.to_account > 48
+        or not record.payload.to_account:match("^[%w_%-]+$")
+        or record.payload.from_account == record.payload.to_account
+        or type(record.payload.amount) ~= "number" or record.payload.amount < 1
+        or record.payload.amount > 1000000000 or record.payload.amount % 1 ~= 0
+        or record.payload.currency ~= "MARK" then
+        return nil, "pending transfer payload is invalid"
     end
     return record
 end
@@ -335,8 +364,17 @@ local function transfer()
     local toAccount = read()
     write("Amount in whole Marks: ")
     local amount = tonumber(read())
-    if type(amount) ~= "number" or amount ~= amount or amount % 1 ~= 0 or amount < 1 then
-        print("Amount must be a positive whole number of Marks.")
+    if type(fromAccount) ~= "string" or #fromAccount < 1 or #fromAccount > 48
+        or not fromAccount:match("^[%w_%-]+$")
+        or type(toAccount) ~= "string" or #toAccount < 1 or #toAccount > 48
+        or not toAccount:match("^[%w_%-]+$") or fromAccount == toAccount then
+        print("Enter two different valid account IDs.")
+        pause()
+        return
+    end
+    if type(amount) ~= "number" or amount ~= amount or amount % 1 ~= 0
+        or amount < 1 or amount > 1000000000 then
+        print("Amount must be a positive whole number of Marks within the limit.")
         pause()
         return
     end
