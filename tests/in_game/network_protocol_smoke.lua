@@ -1,0 +1,152 @@
+-- Authenticated network protocol smoke test. Public RFC 7748 keys only.
+-- Run only on a disposable CC:Tweaked computer with BankOS installed.
+local Crypto = dofile("/lib/crypto.lua")
+assert(Crypto.init())
+local Database = dofile("/lib/database.lua")
+local Protocol = dofile("/lib/network_protocol.lua")
+
+local function fromHex(value)
+    return (value:gsub("..", function(pair) return string.char(tonumber(pair, 16)) end))
+end
+
+local alicePrivate = fromHex("77076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ab177fba51db92c2a")
+local alicePublic = "8520f0098930a754748b7ddcb43ef75a0dbf3a0d26381af4eba4a98eaa9b4e6a"
+local bobPrivate = fromHex("5dab087e624a8a4b79e17f8b83800ee66f3bb1292618b6fd1c2f8b27ff88e0eb")
+local bobPublic = "de9edb7d7b7dc1b4d35b61c2ece435373f8343c85b78674dadfc7e146f882b4f"
+local deviceId = "dev-network-smoke"
+
+local state = {}
+local database = {}
+function database:get(tableName, key)
+    local bucket = state[tableName]
+    return bucket and bucket[key] or nil
+end
+function database:commit(operations)
+    for _, operation in ipairs(operations) do
+        state[operation.table] = state[operation.table] or {}
+        if operation.op == "put" then
+            state[operation.table][operation.key] = operation.value
+        elseif operation.op == "delete" then
+            state[operation.table][operation.key] = nil
+        else
+            error("unexpected mock database operation")
+        end
+    end
+    return { sequence = 1 }
+end
+
+local device = {
+    id = deviceId,
+    status = "active",
+    assigned_role = "atm",
+    x25519_public_key = alicePublic,
+}
+local registry = {}
+function registry:get(id)
+    if id ~= deviceId then return nil end
+    return device
+end
+
+local counterStore = { client = 0, server = 0 }
+function counterStore:next()
+    self.client = self.client + 1
+    return self.client
+end
+function counterStore:acceptServer(counter)
+    if type(counter) ~= "number" or counter <= self.server then return false end
+    self.server = counter
+    return true
+end
+
+local now = 1700000000000
+local serverOptions = {
+    crypto = Crypto,
+    canonicalJSON = Database.canonicalJSON,
+    database = database,
+    deviceRegistry = registry,
+    installationId = "network-smoke",
+    serverPrivateKey = bobPrivate,
+    clock = function() return now end,
+    sessionTTL = 60000,
+    maxSessions = 8,
+}
+local server = Protocol.newServer(serverOptions)
+local client = Protocol.newClient({
+    crypto = Crypto,
+    canonicalJSON = Database.canonicalJSON,
+    installationId = "network-smoke",
+    deviceId = deviceId,
+    devicePrivateKey = alicePrivate,
+    serverPublicKey = fromHex(bobPublic),
+    counterStore = counterStore,
+})
+
+local hello = assert(client:begin())
+local welcome = assert(server:acceptHello(hello))
+local clientSession = assert(client:finish(welcome))
+assert(server:sessionCount() == 1)
+
+local first = assert(client:seal({ action = "ping", value = 7 }, "test.ping"))
+local received, principal = assert(server:open(first))
+assert(received.action == "ping" and received.value == 7)
+assert(principal.device_id == deviceId and principal.device_role == "atm")
+
+local reply = assert(server:seal(clientSession.session_id, { ok = true }, "test.pong"))
+local replyPayload = assert(client:open(reply))
+assert(replyPayload.ok == true)
+
+local replay, replayError = server:open(first)
+assert(not replay and replayError:find("replayed"))
+
+-- Authentication failure must not consume the valid frame's receive sequence.
+local validFrame = assert(client:seal({ action = "tamper-check" }, "test.ping"))
+local altered = {}
+for key, value in pairs(validFrame) do altered[key] = value end
+altered.tag = string.rep("0", 32)
+local rejected = server:open(altered)
+assert(not rejected)
+local afterTamper = assert(server:open(validFrame))
+assert(afterTamper.action == "tamper-check")
+
+-- A new server process loses RAM sessions but keeps durable handshake counters.
+local oldSessionId = clientSession.session_id
+client:close()
+local hello2 = assert(client:begin())
+local restartedServer = Protocol.newServer(serverOptions)
+local welcome2 = assert(restartedServer:acceptHello(hello2))
+local clientSession2 = assert(client:finish(welcome2))
+assert(welcome2.server_counter == welcome.server_counter + 1)
+local oldFrame = assert(client:seal({ action = "old-session" }, "test.ping"))
+oldFrame.session_id = oldSessionId
+local oldAccepted = restartedServer:open(oldFrame)
+assert(not oldAccepted)
+
+local currentFrame = assert(client:seal({ action = "after-restart" }, "test.ping"))
+local currentPayload = assert(restartedServer:open(currentFrame))
+assert(currentPayload.action == "after-restart")
+
+-- A forged welcome must not establish a session.
+client:close()
+local hello3 = assert(client:begin())
+local welcome3 = assert(restartedServer:acceptHello(hello3))
+local forged = {}
+for key, value in pairs(welcome3) do forged[key] = value end
+forged.proof = string.rep("0", 64)
+local forgedSession = client:finish(forged)
+assert(not forgedSession)
+
+-- The client starts a fresh handshake after the failed welcome; counters remain monotonic.
+local hello4 = assert(client:begin())
+local welcome4 = assert(restartedServer:acceptHello(hello4))
+local session4 = assert(client:finish(welcome4))
+assert(welcome4.server_counter == welcome3.server_counter + 1)
+assert(session4.session_id == welcome4.session_id)
+
+-- Revocation is checked on every inbound server request.
+device.status = "disabled"
+local disabledFrame = assert(client:seal({ action = "must-not-pass" }, "test.ping"))
+local disabledResult, disabledError = restartedServer:open(disabledFrame)
+assert(not disabledResult and disabledError:find("disabled"))
+
+client:close()
+print("Network protocol smoke tests passed.")
