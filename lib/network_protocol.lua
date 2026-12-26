@@ -368,6 +368,7 @@ function Server:acceptHello(hello)
 
     local device, deviceError = self.deviceRegistry:get(hello.device_id)
     if type(device) ~= "table" or device.status ~= "active"
+        or device.installation_id ~= self.installationId
         or type(device.x25519_public_key) ~= "string" then
         return nil, "device is not active: " .. tostring(deviceError or "unknown or disabled")
     end
@@ -397,7 +398,9 @@ function Server:acceptHello(hello)
 
     self:_prune()
     local activeCount = 0
-    for _ in pairs(self.sessions) do activeCount = activeCount + 1 end
+    for _, existingSession in pairs(self.sessions) do
+        if existingSession.deviceId ~= hello.device_id then activeCount = activeCount + 1 end
+    end
     if activeCount >= self.maxSessions then return nil, "server session capacity reached" end
 
     local state = self.database:get("network_device_counters", hello.device_id)
@@ -459,6 +462,10 @@ function Server:acceptHello(hello)
     })
     if not committed then return nil, "cannot persist handshake counters: " .. tostring(commitError) end
 
+    -- Keep at most one live session per provisioned device identity.
+    for oldSessionId, oldSession in pairs(self.sessions) do
+        if oldSession.deviceId == hello.device_id then self.sessions[oldSessionId] = nil end
+    end
     self.sessions[sessionId] = {
         id = sessionId,
         deviceId = hello.device_id,
