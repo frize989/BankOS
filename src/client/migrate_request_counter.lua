@@ -1,7 +1,15 @@
 -- Explicit migration adding a durable idempotency request counter.
 -- Preserves existing handshake counters; does not reset or replace the journal.
 -- Run once on a client that was installed before request ID generation was added.
-local path = "/data/network-counters.journal"
+if not fs.exists("/config/bankos-client.lua") then
+    error("Missing /config/bankos-client.lua; configure the device first.")
+end
+local configOk, config = pcall(dofile, "/config/bankos-client.lua")
+if not configOk or type(config) ~= "table" then error("Invalid client configuration: " .. tostring(config)) end
+local path = config.counter_database_path or "/data/network-counters.journal"
+if type(path) ~= "string" or path == "" or path:sub(1, 1) ~= "/" then
+    error("counter_database_path must be an absolute CC:Tweaked path")
+end
 if not fs.exists(path) then error("Network counter journal is missing; do not create or reset it here.") end
 
 local Crypto = dofile("/lib/crypto.lua")
