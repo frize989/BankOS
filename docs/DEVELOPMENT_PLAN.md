@@ -55,7 +55,7 @@ Implement health, metrics, audit search, security events and reports with permis
 Implement terminal/monitor interfaces, keyboard navigation, pagination, status, confirmations and accessibility fallback.
 
 ## Phase 19 — Integration and security tests
-Smoke-test scripts now cover software crypto, updater recovery, supervisor lifecycle, admin registry, admin signature/replay verification, command dispatch, journal/ledger idempotency, corruption fail-closed behavior, central service authorization, durable network counters, authenticated protocol frames, and mocked Rednet transport. They are committed but have not been executed in Minecraft. Run unit, simulated integration and actual in-game tests; report each category separately. Never claim an in-game test based on a simulator.
+Smoke-test scripts now cover software crypto, updater recovery, supervisor lifecycle, admin registry, admin signature/replay verification, command dispatch, journal/ledger idempotency, corruption fail-closed behavior, central service authorization, durable network counters, authenticated protocol frames, and mocked Rednet transport. A GitHub Actions workflow now parses every Lua source file with Lua 5.2 on pushes and pull requests. This checks syntax only; it does not execute CC:Tweaked APIs or the in-game smoke tests. The smoke tests are committed but have not been executed in Minecraft. Run static syntax, simulated integration and actual in-game tests; report each category separately. Never claim an in-game test based on a simulator.
 
 ## Phase 20 — Documentation and release
 Finalize installation, admin, user, security, network, crypto, backup and recovery documentation. Publish signed GitHub release artifacts.
