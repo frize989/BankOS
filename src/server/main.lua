@@ -18,7 +18,8 @@ if not configOk or type(config) ~= "table" then
     return
 end
 if type(config.installation_id) ~= "string" or #config.installation_id < 8
-    or #config.installation_id > 96 or config.installation_id:find("[%z\r\n]") then
+    or #config.installation_id > 96 or config.installation_id:find("[%z\r\n]")
+    or config.installation_id:match("^REPLACE") then
     stop("Invalid installation_id in server configuration.")
     return
 end
