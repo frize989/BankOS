@@ -7,6 +7,10 @@ Protocol.VERSION = "bankos_secure_v1"
 
 local MAX_COUNTER = 9007199254740991
 local MAX_FRAME_HEX = 131072
+local DEVICE_ROLES = {
+    atm = true, banker = true, shop = true,
+    backup = true, monitoring = true,
+}
 
 local function toHex(value)
     return (value:gsub(".", function(c) return string.format("%02x", string.byte(c)) end))
@@ -408,8 +412,10 @@ function Server:acceptHello(hello, transportPeerId)
     local device, deviceError = self.deviceRegistry:get(hello.device_id)
     if type(device) ~= "table" or device.status ~= "active"
         or device.installation_id ~= self.installationId
+        or not DEVICE_ROLES[device.assigned_role]
         or type(device.x25519_public_key) ~= "string" then
-        return nil, "device is not active: " .. tostring(deviceError or "unknown or disabled")
+        return nil, "device is inactive, unassigned, or outside this installation: "
+            .. tostring(deviceError or "unknown or disabled")
     end
     local deviceEpoch = device.auth_epoch or 0
     if type(deviceEpoch) ~= "number" or deviceEpoch < 0
