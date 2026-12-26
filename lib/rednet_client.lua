@@ -58,7 +58,8 @@ function RednetClient:_send(envelope, maximum)
     if not ok or type(encoded) ~= "string" or #encoded > maximum then
         return nil, "cannot encode or send oversized message"
     end
-    local sent, sendError = rednet.send(self.serverId, encoded, PROTOCOL)
+    local callOk, sent, sendError = pcall(rednet.send, self.serverId, encoded, PROTOCOL)
+    if not callOk then return nil, tostring(sent) end
     if sent ~= true then return nil, tostring(sendError or "Rednet send failed") end
     return true
 end
@@ -68,7 +69,8 @@ function RednetClient:_receive(timeout, maximum)
     while true do
         local remaining = (deadline - self.clock()) / 1000
         if remaining <= 0 then return nil, "timeout waiting for server response" end
-        local sender, rawMessage = rednet.receive(PROTOCOL, remaining)
+        local callOk, sender, rawMessage = pcall(rednet.receive, PROTOCOL, remaining)
+        if not callOk then return nil, "Rednet receive failed: " .. tostring(sender) end
         if sender == nil then return nil, "timeout waiting for server response" end
         if sender == self.serverId then
             if type(rawMessage) ~= "string" or #rawMessage > maximum then
