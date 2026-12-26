@@ -141,6 +141,7 @@ function DeviceRegistry:approve(deviceId, assignedRole, actor)
         return nil, "network counter state already exists; manual recovery review required"
     end
     device.status = "active"
+    device.auth_epoch = 1
     device.assigned_role = assignedRole
     device.approved_by = actor.user_id
     device.approved_at = self.clock()
@@ -171,6 +172,12 @@ function DeviceRegistry:setStatus(deviceId, status, actor, reason)
     if status == "revoked" and device.status ~= "active" and device.status ~= "disabled" then
         return nil, "only registered devices can be revoked"
     end
+    local currentEpoch = device.auth_epoch or 0
+    if type(currentEpoch) ~= "number" or currentEpoch < 0
+        or currentEpoch % 1 ~= 0 or currentEpoch >= 9007199254740991 then
+        return nil, "device authentication epoch is invalid; manual recovery required"
+    end
+    device.auth_epoch = currentEpoch + 1
     device.status = status
     device.status_changed_at = self.clock()
     device.status_changed_by = actor.user_id
