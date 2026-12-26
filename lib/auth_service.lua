@@ -59,7 +59,9 @@ end
 
 function Auth.new(options)
     options = options or {}
-    assert(type(options.database) == "table", "database required")
+    assert(type(options.database) == "table" and type(options.database.get) == "function"
+        and type(options.database.commit) == "function"
+        and type(options.database.canonicalJSON) == "function", "database with canonical JSON required")
     assert(type(options.crypto) == "table" and options.crypto.isReady(), "ready crypto provider required")
     assert(type(options.installationId) == "string" and #options.installationId > 0, "installation ID required")
     local self = setmetatable({}, Auth)
@@ -108,6 +110,10 @@ function Auth:begin(device, request)
         or user.installation_id ~= self.installationId
         or not deviceCanUseRole(device.device_role, user.role) then
         return nil, "authentication rejected"
+    end
+    if user.locked_until ~= nil and (type(user.locked_until) ~= "number"
+        or user.locked_until < 0 or user.locked_until % 1 ~= 0) then
+        return nil, "user lockout state is malformed; administrator recovery required"
     end
     if type(user.locked_until) == "number" and user.locked_until > self.clock() then
         return nil, "authentication temporarily locked"
@@ -163,6 +169,7 @@ function Auth:begin(device, request)
         challenge_id = challengeId,
         user_id = user.user_id,
         device_id = device.device_id,
+        device_role = device.device_role,
         network_session_id = device.session_id,
         user_auth_epoch = user.auth_epoch,
         expires_at = expiresAt,
@@ -193,19 +200,24 @@ function Auth:finish(device, request)
         return nil, "authenticated device session required"
     end
     if type(request) ~= "table" or type(request.challenge_id) ~= "string"
+        or #request.challenge_id ~= 64 or request.challenge_id:find("[^%x]")
         or type(request.proof) ~= "string" then
         return nil, "invalid authentication proof"
     end
     local challenge = self.db:get("auth_challenges", device.session_id)
     if type(challenge) ~= "table" or challenge.challenge_id ~= request.challenge_id
-        or challenge.device_id ~= device.device_id or challenge.network_session_id ~= device.session_id then
+        or challenge.device_id ~= device.device_id or challenge.device_role ~= device.device_role
+        or challenge.network_session_id ~= device.session_id
+        or type(challenge.auth_message) ~= "string" or #challenge.auth_message > 4096 then
         return nil, "authentication challenge is missing or does not match this device session"
     end
     local user = self.db:get("users", challenge.user_id)
     if type(user) ~= "table" or user.status ~= "active"
         or user.installation_id ~= self.installationId
         or type(user.auth_epoch) ~= "number" or user.auth_epoch < 1
-        or user.auth_epoch ~= challenge.user_auth_epoch then
+        or user.auth_epoch % 1 ~= 0 or user.auth_epoch ~= challenge.user_auth_epoch
+        or type(user.failed_attempts) ~= "number" or user.failed_attempts < 0
+        or user.failed_attempts >= MAX_FAILURES or user.failed_attempts % 1 ~= 0 then
         return nil, "authentication credential changed; start again"
     end
     if challenge.expires_at <= self.clock() then
@@ -280,6 +292,7 @@ function Auth:principal(device)
     end
     local session = self.sessions[device.session_id]
     if not session or session.device_id ~= device.device_id
+        or session.device_role ~= device.device_role
         or session.expires_at <= self.clock() then
         self.sessions[device.session_id] = nil
         return nil, "user authentication required or expired"
