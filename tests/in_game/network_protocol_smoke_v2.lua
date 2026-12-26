@@ -84,6 +84,7 @@ local client = Protocol.newClient({
     devicePrivateKey = alicePrivate,
     serverPublicKey = fromHex(bobPublic),
     counterStore = counterStore,
+    clock = function() return now end,
 })
 
 local hello = assert(client:begin())
@@ -139,6 +140,15 @@ local welcome4 = assert(restartedServer:acceptHello(hello4))
 local session4 = assert(client:finish(welcome4))
 assert(welcome4.server_counter == welcome3.server_counter + 1)
 assert(session4.session_id == welcome4.session_id)
+
+now = now + 60001
+local expiredFrame, expiredError = client:seal({ action = "expired" }, "test.ping")
+assert(not expiredFrame and expiredError:find("expired"))
+
+client:close()
+local hello5 = assert(client:begin())
+local welcome5 = assert(restartedServer:acceptHello(hello5))
+assert(client:finish(welcome5))
 
 device.status = "disabled"
 local disabledFrame = assert(client:seal({ action = "must-not-pass" }, "test.ping"))
