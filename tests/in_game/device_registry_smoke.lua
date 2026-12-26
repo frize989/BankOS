@@ -38,6 +38,8 @@ local actor = {
 }
 local approved = assert(registry:approve(submitted.device_id, "atm", actor))
 assert(approved.status == "active" and approved.assigned_role == "atm")
+local networkCounters = assert(db:get("network_device_counters", submitted.device_id))
+assert(networkCounters.last_client_counter == 0 and networkCounters.server_counter == 0)
 assert(registry:setStatus(submitted.device_id, "disabled", actor, "test"))
 assert(registry:setStatus(submitted.device_id, "active", actor, "test enable"))
 assert(registry:setStatus(submitted.device_id, "revoked", actor, "test revoke"))
