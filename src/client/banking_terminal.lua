@@ -76,6 +76,64 @@ local authClient = AuthClient.new({ crypto = Crypto })
 
 local loggedIn = false
 local loggedInRole = nil
+local PENDING_TRANSFER_PATH = "/data/pending-transfer.json"
+
+local function loadPendingTransfer()
+    if not fs.exists(PENDING_TRANSFER_PATH) then return nil end
+    local handle = fs.open(PENDING_TRANSFER_PATH, "r")
+    if not handle then return nil, "cannot open pending transfer record" end
+    local encoded = handle.readAll()
+    handle.close()
+    if type(encoded) ~= "string" or #encoded > 8192 then
+        return nil, "pending transfer record is invalid or too large"
+    end
+    local ok, record = pcall(textutils.unserializeJSON, encoded)
+    if not ok or type(record) ~= "table" or record.format ~= 1
+        or type(record.request_id) ~= "string"
+        or type(record.payload) ~= "table"
+        or record.payload.type ~= "transaction.transfer"
+        or record.payload.request_id ~= record.request_id then
+        return nil, "pending transfer record is malformed; preserve it for manual review"
+    end
+    return record
+end
+
+local function savePendingTransfer(record)
+    fs.makeDir("/data")
+    local temporary = PENDING_TRANSFER_PATH .. ".tmp"
+    if fs.exists(temporary) then fs.delete(temporary) end
+    local handle = fs.open(temporary, "w")
+    if not handle then return nil, "cannot create pending transfer record" end
+    local ok, encoded = pcall(textutils.serializeJSON, record)
+    if not ok or type(encoded) ~= "string" then
+        handle.close()
+        fs.delete(temporary)
+        return nil, "cannot encode pending transfer record"
+    end
+    local wrote, writeError = pcall(handle.write, encoded)
+    handle.close()
+    if not wrote then
+        fs.delete(temporary)
+        return nil, tostring(writeError)
+    end
+    if fs.exists(PENDING_TRANSFER_PATH) then
+        fs.delete(temporary)
+        return nil, "a pending transfer already exists"
+    end
+    local moved, moveError = pcall(fs.move, temporary, PENDING_TRANSFER_PATH)
+    if not moved then
+        if fs.exists(temporary) then fs.delete(temporary) end
+        return nil, tostring(moveError)
+    end
+    return true
+end
+
+local function clearPendingTransfer()
+    if fs.exists(PENDING_TRANSFER_PATH) then fs.delete(PENDING_TRANSFER_PATH) end
+    local temporary = PENDING_TRANSFER_PATH .. ".tmp"
+    if fs.exists(temporary) then fs.delete(temporary) end
+    return true
+end
 
 local function request(payload, messageType)
     local response, responseType = client:request(payload, messageType)
@@ -192,31 +250,148 @@ local function openAccount()
     pause()
 end
 
+local function showReceipt(receipt)
+    print("Transfer committed.")
+    print("Transaction: " .. tostring(receipt.transaction_id))
+    print("Amount: " .. tostring(receipt.amount) .. " " .. tostring(receipt.currency))
+    print("Request ID: " .. tostring(receipt.request_id))
+end
+
+local function reconcilePendingTransfer()
+    local pending, pendingError = loadPendingTransfer()
+    if not pending then
+        if pendingError then print(pendingError) else print("No pending transfer.") end
+        pause()
+        return
+    end
+
+    local payload = pending.payload
+    print("PENDING TRANSFER")
+    print("Source: " .. tostring(payload.from_account))
+    print("Destination: " .. tostring(payload.to_account))
+    print("Amount: " .. tostring(payload.amount) .. " " .. tostring(payload.currency))
+    print("Request ID: " .. tostring(pending.request_id))
+    print("")
+    print("Checking the central idempotency record...")
+    local statusResponse, statusType = request({
+        type = "transaction.status",
+        account_id = payload.from_account,
+        request_id = pending.request_id,
+    }, "transaction.status")
+
+    if not statusResponse or statusType ~= "bank.response" or type(statusResponse.data) ~= "table" then
+        print("The transfer state could not be verified. The pending record was preserved.")
+        pause()
+        return
+    end
+
+    local status = statusResponse.data
+    if status.status == "committed" and type(status.receipt) == "table" then
+        showReceipt(status.receipt)
+        clearPendingTransfer()
+        print("Local pending record cleared.")
+    elseif status.status == "indeterminate" then
+        print("The central database is in recovery mode; the outcome is indeterminate.")
+        print("Do not create a new transfer or discard this request.")
+        print(tostring(status.reason))
+    elseif status.status == "not_found" then
+        print("No committed result exists for this request ID in the healthy central journal.")
+        print("You can safely retry the exact same payload and request ID.")
+        write("Type RETRY to send the same transfer again: ")
+        if read() == "RETRY" then
+            local response, responseType = request(payload, "transaction.transfer")
+            if response and responseType == "bank.response" and type(response.data) == "table"
+                and response.data.status == "committed" then
+                showReceipt(response.data)
+                clearPendingTransfer()
+                print("Local pending record cleared.")
+            else
+                print("Retry did not return a committed receipt. The pending record was preserved.")
+            end
+        else
+            print("No request sent. Pending record preserved.")
+        end
+    else
+        print("Unknown transfer status. The pending record was preserved.")
+    end
+    pause()
+end
+
 local function transfer()
+    local existing, existingError = loadPendingTransfer()
+    if existing then
+        print("A previous transfer is still pending. Reconcile it before starting another.")
+        pause()
+        return
+    elseif existingError then
+        print(existingError)
+        pause()
+        return
+    end
+
     write("Source account: ")
     local fromAccount = read()
     write("Destination account: ")
     local toAccount = read()
     write("Amount in whole Marks: ")
     local amount = tonumber(read())
-    write("Request ID (8..96 safe characters; keep it for retries): ")
-    local requestId = read()
-    local response, responseType = request({
+    if type(amount) ~= "number" or amount ~= amount or amount % 1 ~= 0 or amount < 1 then
+        print("Amount must be a positive whole number of Marks.")
+        pause()
+        return
+    end
+
+    local requestId, counterError = counterStore:nextRequestId(config.device_id)
+    if not requestId then
+        print(tostring(counterError))
+        print("For an existing installation, run lua src/client/migrate_request_counter.lua once.")
+        pause()
+        return
+    end
+
+    local payload = {
         type = "transaction.transfer",
         request_id = requestId,
         from_account = fromAccount,
         to_account = toAccount,
         amount = amount,
         currency = "MARK",
-    }, "transaction.transfer")
-    if response and responseType == "bank.response" and type(response.data) == "table" then
-        print("Transfer committed.")
-        print("Transaction: " .. tostring(response.data.transaction_id))
-        print("Amount: " .. tostring(response.data.amount) .. " MARK")
-        print("Request ID: " .. tostring(response.data.request_id))
-    elseif not response then
-        print("Do not invent a new request ID when retrying an uncertain transfer.")
-        print("First check transaction history or retry the exact same request ID and payload.")
+    }
+    print("")
+    print("TRANSFER PREVIEW")
+    print(tostring(amount) .. " MARK")
+    print("From: " .. fromAccount)
+    print("To: " .. toAccount)
+    print("Request ID: " .. requestId)
+    write("Type TRANSFER to authorize: ")
+    if read() ~= "TRANSFER" then
+        print("Transfer cancelled. No network request was sent.")
+        pause()
+        return
+    end
+
+    local saved, saveError = savePendingTransfer({
+        format = 1,
+        device_id = config.device_id,
+        request_id = requestId,
+        payload = payload,
+        created_at = os.epoch("utc"),
+    })
+    if not saved then
+        print("Transfer was not sent: " .. tostring(saveError))
+        pause()
+        return
+    end
+
+    local response, responseType = request(payload, "transaction.transfer")
+    if response and responseType == "bank.response" and type(response.data) == "table"
+        and response.data.status == "committed" then
+        showReceipt(response.data)
+        clearPendingTransfer()
+    else
+        print("The pending transfer record was kept.")
+        print("After reconnecting and logging in, use Reconcile pending transfer.")
+        print("Never create a new request ID for this same intended transfer.")
     end
     pause()
 end
@@ -235,7 +410,8 @@ while true do
         print("2. Transaction history")
         if loggedInRole == "customer" then
             print("3. Transfer Marks")
-            print("4. Log out")
+            print("4. Reconcile pending transfer")
+            print("5. Log out")
         elseif loggedInRole == "banker" then
             print("3. Open customer account")
             print("4. Log out")
@@ -263,7 +439,9 @@ while true do
                 print("Merchant operations are not implemented.")
                 sleep(2)
             end
-        elseif choice == "4" then
+        elseif choice == "4" and loggedInRole == "customer" then
+            reconcilePendingTransfer()
+        elseif choice == "4" or choice == "5" then
             local response = client:request({}, "auth.logout")
             if response and response.ok then print("Logged out.") end
             client:close()
