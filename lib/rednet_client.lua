@@ -33,10 +33,12 @@ function RednetClient:openModems()
     end
     local found = 0
     for _, side in ipairs(peripheral.getNames()) do
-        local peripheralType = peripheral.getType(side)
-        local isModem = peripheralType == "modem"
-        if type(peripheralType) == "table" then
-            for _, item in ipairs(peripheralType) do
+        local isModem = false
+        if type(peripheral.hasType) == "function" then
+            isModem = peripheral.hasType(side, "modem")
+        else
+            local peripheralTypes = { peripheral.getType(side) }
+            for _, item in ipairs(peripheralTypes) do
                 if item == "modem" then isModem = true end
             end
         end
