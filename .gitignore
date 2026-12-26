@@ -5,6 +5,7 @@ device-keys/
 server-keys/
 admin-keys/
 *.x25519-runtime.hex
+*-x25519-runtime.hex
 backups/
 *.key
 *.pem
@@ -19,6 +20,8 @@ enrollment*.json
 *.pin
 *.log
 settings.local.lua
+/config/bankos-server.lua
+/config/bankos-client.lua
 device.local.lua
 .update/
 staging/
