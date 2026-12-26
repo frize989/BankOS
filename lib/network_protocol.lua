@@ -411,6 +411,11 @@ function Server:acceptHello(hello, transportPeerId)
         or type(device.x25519_public_key) ~= "string" then
         return nil, "device is not active: " .. tostring(deviceError or "unknown or disabled")
     end
+    local deviceEpoch = device.auth_epoch or 0
+    if type(deviceEpoch) ~= "number" or deviceEpoch < 0
+        or deviceEpoch % 1 ~= 0 or deviceEpoch > MAX_COUNTER then
+        return nil, "device authentication epoch is invalid; recovery required"
+    end
     local devicePublic = fromHex(device.x25519_public_key, 32)
     if not devicePublic then return nil, "registered X25519 public key is malformed" end
 
@@ -508,7 +513,7 @@ function Server:acceptHello(hello, transportPeerId)
         id = sessionId,
         deviceId = hello.device_id,
         deviceRole = device.assigned_role,
-        deviceEpoch = device.auth_epoch or 0,
+        deviceEpoch = deviceEpoch,
         transportPeerId = transportPeerId,
         expiresAt = expiresAt,
         clientToServerKey = keys.clientToServerKey,
@@ -532,7 +537,7 @@ function Server:_getActiveSession(sessionId)
         or device.installation_id ~= self.installationId
         or (device.auth_epoch or 0) ~= session.deviceEpoch then
         self.sessions[session.id] = nil
-        return nil, "device is disabled, revoked, or outside this installation"
+        return nil, "device is disabled, revoked, outside this installation, or its authorization epoch changed"
     end
     return session, device
 end
