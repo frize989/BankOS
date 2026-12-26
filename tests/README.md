@@ -15,10 +15,12 @@ lua tests/in_game/database_ledger_smoke.lua
 lua tests/in_game/database_corruption_smoke.lua
 lua tests/in_game/bank_service_smoke.lua
 lua tests/in_game/device_registry_smoke.lua
+lua tests/in_game/network_counter_store_smoke.lua
+lua tests/in_game/network_protocol_smoke.lua
 ```
 
 The tests use temporary files under `/data` and remove them after successful completion. If a fixture path already exists, the test should refuse to overwrite it. If a test fails midway, inspect and preserve the fixture before rerunning.
 
-The RFC Ed25519/X25519 test-vector keys and signatures in tests are public test material only. Never reuse them for an actual installation.
+The RFC Ed25519/X25519 test-vector keys and signatures in tests are public test material only. Never reuse them for an actual installation. Network protocol tests use mock device/database records for the in-memory handshake path; the counter-store test exercises the local journal separately.
 
 These scripts are committed test fixtures, not evidence that the tests have been executed. Record the Minecraft version, CC:Tweaked version, result, and any runtime errors when performing real in-game validation.
