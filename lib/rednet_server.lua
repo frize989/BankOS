@@ -124,7 +124,7 @@ function RednetServer:handle(sender, rawMessage)
     if envelope.type == "hello" then
         if #rawMessage > self.maxHelloBytes then return nil, "handshake message too large" end
         local ok, welcome, handshakeError = pcall(self.sessionServer.acceptHello,
-            self.sessionServer, envelope)
+            self.sessionServer, envelope, sender)
         if not ok or not welcome then
             self:_report(sender, ok and handshakeError or welcome)
             return nil, ok and handshakeError or tostring(welcome)
@@ -142,7 +142,7 @@ function RednetServer:handle(sender, rawMessage)
     end
 
     local ok, request, principalOrError = pcall(self.sessionServer.open,
-        self.sessionServer, envelope)
+        self.sessionServer, envelope, sender)
     if not ok or not request then
         self:_report(sender, ok and principalOrError or request)
         return nil, ok and principalOrError or tostring(request)
@@ -167,7 +167,8 @@ function RednetServer:handle(sender, rawMessage)
         self:_report(sender, sealError)
         return nil, sealError
     end
-    local sent, sendError = self:_send(sender, frame)
+    local responseTarget = principal.transport_peer_id or sender
+    local sent, sendError = self:_send(responseTarget, frame)
     if not sent and type(self.sessionServer.close) == "function" then
         self.sessionServer:close(principal.session_id)
     end
