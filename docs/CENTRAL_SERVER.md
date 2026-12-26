@@ -12,7 +12,7 @@ Current allowlisted request types:
 
 Every request is passed through the injected authorization callback. The callback must check current session validity, device status, user status, permission grants, account ownership/scope, account state, and any limits relevant to the operation. The optional rate-limit callback fails closed when it rejects or throws.
 
-The service intentionally does not implement a Rednet listener or accept raw Rednet messages. Until device enrollment, authenticated handshake, session keys, replay protection, and message framing are implemented and tested, network messages cannot be promoted to a trusted principal.
+The service intentionally does not implement a Rednet listener or accept raw Rednet messages. The early cryptographic session engine now exists in lib/network_protocol.lua, with client-side durable counters in lib/network_counter_store.lua. It returns a device principal only; it is not wired to Rednet or this service, and it does not authenticate a customer or banker. A trusted application session layer and production authorization are still required before financial requests can be routed.
 
 ## Device enrollment registry
 
@@ -70,7 +70,7 @@ The example intentionally denies all requests until real authorization is instal
 
 ## Known gaps
 
-- No device enrollment, challenge-response, or authenticated Rednet transport.
+- No Rednet listener, application message router, customer/banker login, or bank-service integration. The static-X25519 session library exists, but is not a complete network server.
 - No customer login, PIN/card authentication, banker login, or session registry.
 - No production RBAC policy or ownership implementation.
 - No funding, cash deposit/withdrawal, fee, refund, or merchant settlement workflows.
