@@ -293,19 +293,50 @@ function Auth:principal(device)
     }
 end
 
+function Auth:validatePrincipal(principal)
+    if type(principal) ~= "table" or type(principal.session_id) ~= "string"
+        or type(principal.user_id) ~= "string" or type(principal.device_id) ~= "string"
+        or type(principal.role) ~= "string" then
+        return nil, "authenticated user principal required"
+    end
+    local session = self.sessions[principal.session_id]
+    if not session or session.user_id ~= principal.user_id
+        or session.device_id ~= principal.device_id or session.role ~= principal.role
+        or session.expires_at <= self.clock() then
+        self.sessions[principal.session_id] = nil
+        return nil, "user authentication session is missing, expired, or mismatched"
+    end
+    local user = self.db:get("users", session.user_id)
+    if type(user) ~= "table" or user.status ~= "active"
+        or user.installation_id ~= self.installationId
+        or user.auth_epoch ~= session.user_auth_epoch
+        or user.role ~= session.role then
+        self.sessions[principal.session_id] = nil
+        return nil, "user account is disabled or its credentials changed"
+    end
+    return true
+end
+
 function Auth:logout(device)
     if type(device) ~= "table" or type(device.session_id) ~= "string" then return false end
     local session = self.sessions[device.session_id]
-    if session then
-        self.db:commit({
-            { op = "put", table = "audit_events", key = "auth-logout-" .. session.user_id .. "-" .. tostring(self.db:integrity().sequence + 1),
-              value = { type = "auth_logout", user_id = session.user_id, device_id = device.device_id, at = self.clock() } },
-        }, { type = "auth_logout", user_id = session.user_id })
-    end
     self.sessions[device.session_id] = nil
-    self.db:commit({
+    local operations = {
         { op = "delete", table = "auth_challenges", key = device.session_id },
-    }, { type = "auth_logout_challenge_cleanup" })
+    }
+    if session then
+        operations[#operations + 1] = {
+            op = "put",
+            table = "audit_events",
+            key = "auth-logout-" .. session.user_id .. "-" .. tostring(self.db:integrity().sequence + 1),
+            value = {
+                type = "auth_logout", user_id = session.user_id,
+                device_id = device.device_id, at = self.clock(),
+            },
+        }
+    end
+    local committed, commitError = self.db:commit(operations, { type = "auth_logout" })
+    if not committed then return nil, commitError end
     return true
 end
 
