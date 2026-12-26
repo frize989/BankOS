@@ -152,7 +152,7 @@ Run the customer/banker terminal:
 lua src/client/banking_terminal.lua
 ~~~
 
-The terminal performs device authentication, then SCRAM-style user challenge-response. Customers on ATM/shop devices can view their own balances and history and transfer from their own accounts. Bankers on banker devices can view account data and open accounts for active customers. Merchant operations are not enabled. Transfers display a preview and require typing TRANSFER. The client durably saves the exact payload and a generated request ID before sending; after a timeout, use Reconcile pending transfer and never invent a new ID for the same payment. The terminal does not create initial funds; account funding/deposits are not implemented yet.
+The terminal performs device authentication, then SCRAM-style user challenge-response. Customers on ATM/shop devices can list only their own active accounts, view balances/history, and transfer from their own accounts. Bankers on banker devices can list active accounts with owner IDs, view account data, and open accounts for active customers. Merchant operations are not enabled. Transfers display a preview and require typing TRANSFER. The client durably saves the exact payload and a generated request ID before sending; after a timeout, use Reconcile pending transfer and never invent a new ID for the same payment. The terminal does not create initial funds; account funding/deposits are not implemented yet.
 
 The separate ping utility remains available:
 
