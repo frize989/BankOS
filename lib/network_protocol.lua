@@ -387,7 +387,11 @@ function Server:_prune()
     end
 end
 
-function Server:acceptHello(hello)
+function Server:acceptHello(hello, transportPeerId)
+    if transportPeerId ~= nil and (type(transportPeerId) ~= "number"
+        or transportPeerId < 0 or transportPeerId % 1 ~= 0) then
+        return nil, "invalid Rednet transport peer ID"
+    end
     if type(hello) ~= "table" or hello.protocol ~= Protocol.VERSION or hello.type ~= "hello"
         or not validText(hello.installation_id, 96) or hello.installation_id ~= self.installationId
         or not validText(hello.device_id, 64, "^[%w%-]+$")
@@ -504,6 +508,8 @@ function Server:acceptHello(hello)
         id = sessionId,
         deviceId = hello.device_id,
         deviceRole = device.assigned_role,
+        deviceEpoch = device.auth_epoch or 0,
+        transportPeerId = transportPeerId,
         expiresAt = expiresAt,
         clientToServerKey = keys.clientToServerKey,
         serverToClientKey = keys.serverToClientKey,
@@ -523,23 +529,28 @@ function Server:_getActiveSession(sessionId)
     if not session then return nil, "session expired, unknown, or server restarted" end
     local device = self.deviceRegistry:get(session.deviceId)
     if type(device) ~= "table" or device.status ~= "active"
-        or device.installation_id ~= self.installationId then
+        or device.installation_id ~= self.installationId
+        or (device.auth_epoch or 0) ~= session.deviceEpoch then
         self.sessions[session.id] = nil
         return nil, "device is disabled, revoked, or outside this installation"
     end
     return session, device
 end
 
-function Server:open(frame)
+function Server:open(frame, transportPeerId)
     if type(frame) ~= "table" then return nil, "invalid frame" end
     local session, deviceOrError = self:_getActiveSession(frame.session_id)
     if not session then return nil, deviceOrError end
+    if session.transportPeerId ~= nil and transportPeerId ~= session.transportPeerId then
+        return nil, "Rednet transport peer does not own this authenticated session"
+    end
     local payload, messageType = openFrame(self, session, "client_to_server", frame)
     if not payload then return nil, messageType end
     return payload, {
         device_id = session.deviceId,
         device_role = deviceOrError.assigned_role,
         session_id = session.id,
+        transport_peer_id = session.transportPeerId,
         message_type = messageType,
     }
 end
