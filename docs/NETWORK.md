@@ -80,3 +80,6 @@ This layer authenticates a device, not a customer or banker. Server.open returns
 ## Reliability
 
 A financial client must keep its application request_id stable when retrying an uncertain operation, while transmitting the retry in a new authenticated frame with a new sequence number. A network timeout is not proof that a transaction failed. The Rednet client abandons the uncertain session after a request timeout; the next request establishes a fresh session. The caller must retry the same financial request with the exact same request_id and payload. The central ledger's idempotency outcome remains authoritative.
+
+
+For the manual ping-only device/server setup, enrollment import, primary admin approval, and client configuration, see docs/NETWORK_SETUP.md.
