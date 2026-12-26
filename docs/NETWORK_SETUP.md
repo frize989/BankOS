@@ -1,6 +1,6 @@
 # Network Diagnostic Setup
 
-This guide brings up the early authenticated device channel and a ping-only server. It does not configure production banking, customer login, or payment operations.
+This guide brings up the early authenticated device channel and a ping-only server. After copying files to a computer, boot into the NOVA menu with startup.lua; the menu exposes the setup and diagnostic scripts. It does not configure production banking, customer login, or payment operations.
 
 ## 1. Prepare the central server
 
@@ -112,6 +112,10 @@ lua src/client/ping.lua
 ~~~
 
 A successful result confirms the device handshake, server proof, encrypted request/response frame, and the server's diagnostic handler. It does not prove that customer authentication, banker authentication, financial authorization, or transfers work.
+
+## Optional automatic diagnostic startup
+
+By default, nova.lua shows its interactive menu on every boot. To automatically start the ping-only server or run one client ping after the mandatory updater check, copy config/role.example.lua to /config/bankos-role.lua and set auto_start = true with role = diagnostic_server or role = diagnostic_client. Do not configure any other role value; financial roles are not implemented. The local role file is never overwritten by the updater.
 
 ## Current limitations
 
