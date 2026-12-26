@@ -3,7 +3,7 @@
 BankOS/
 - startup.lua — stable boot entrypoint
 - settings.lua — public updater configuration; no private keys
-- nova.lua — role launcher (not yet implemented)
+- nova.lua — interactive role/maintenance launcher; optional ping-only auto-start
 - updater.lua — compatibility shim or future stable updater entrypoint (planned)
 - lib/
   - crypto.lua
@@ -20,6 +20,7 @@ BankOS/
 - config/
   - server.example.lua — safe copyable server settings; local server config is never updated
   - client.example.lua — safe copyable device settings; local client config is never updated
+  - role.example.lua — safe boot mode example; local role config is never updated
 - src/
   - server/initialize_database.lua — owner-confirmed first database creation
   - server/bootstrap_admin.lua — owner-confirmed primary NOVA ADMIN public-key bootstrap
@@ -46,7 +47,7 @@ BankOS/
 The repository contains source, documentation, public release metadata and test fixtures only. Customer databases, production credentials, private keys, live backups, device-local identity and local configuration are runtime-only and excluded from version control.
 
 ## Boot ownership
-startup.lua is the stable boot entrypoint. It checks for an interrupted update, then attempts a signed update check before launching nova.lua. The updater may update application modules only. It cannot replace startup.lua, settings.lua, or itself.
+startup.lua is the stable boot entrypoint. It checks for an interrupted update, then attempts a signed update check before launching nova.lua. The launcher defaults to a menu and does not start financial services. A local /config/bankos-role.lua can optionally auto-start only the ping-only diagnostic server or diagnostic client. The updater may update application modules only. It cannot replace startup.lua, settings.lua, or itself.
 
 ## Module boundaries
 - src contains role applications and service entrypoints.
