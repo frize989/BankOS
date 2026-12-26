@@ -159,10 +159,18 @@ function Ledger:getRequestStatus(accountId, requestId)
     end
     local existing, lookupError = self.db:get("idempotency", requestId)
     if existing then
-        if type(existing.receipt) ~= "table" then
+        if type(existing) ~= "table" or type(existing.receipt) ~= "table" then
             return nil, "stored idempotency receipt is malformed"
         end
         local receipt = existing.receipt
+        if receipt.request_id ~= requestId or receipt.status ~= "committed"
+            or not validId(receipt.transaction_id, 64)
+            or not validId(receipt.from_account, 48)
+            or not validId(receipt.to_account, 48)
+            or type(receipt.amount) ~= "number" or receipt.amount < 1
+            or receipt.amount % 1 ~= 0 or type(receipt.currency) ~= "string" then
+            return nil, "stored idempotency receipt fields are malformed"
+        end
         if receipt.from_account ~= accountId and receipt.to_account ~= accountId then
             return nil, "request is not associated with this account"
         end
