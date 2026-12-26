@@ -53,6 +53,24 @@ local authorized = assert(admin:authorize(command))
 assert(authorized.admin_id == "admin-test")
 assert(authorized.operation == "process.list")
 
+
+local approvalCommand = {
+    installation_id = "smoke-install",
+    admin_id = "admin-test",
+    command_id = "device-approve-smoke",
+    issued_at = 1700000000000,
+    expires_at = 1700000005000,
+    operation = "device.enroll.approve",
+    target = "dev-test-device",
+    params_json = '{"assigned_role":"atm"}',
+    confirmation = "",
+    signature = "fd909801d2080c2a4c77adb285f14bb4cec8eec60eb4437c3ae6a10a86deb4c9a0d04823e9f8577606903ad9c9fee1e6f59a466c22879668bd436a7deac0260e",
+}
+local approval = assert(admin:authorize(approvalCommand))
+assert(approval.primary == true)
+assert(approval.operation == "device.enroll.approve")
+assert(approval.params.assigned_role == "atm")
+
 local replayed, replayError = admin:authorize(command)
 assert(not replayed and replayError:find("replayed"))
 
