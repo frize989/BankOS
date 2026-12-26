@@ -42,9 +42,9 @@ The default server session lifetime is five minutes. Configurable lifetimes are 
 
 **lib/network_counter_store.lua** stores client and server counters in a local append-only BankOS journal. CounterStore.initialize(db) is an explicit first-time initialization operation. Normal boots must open the existing journal and call CounterStore.new(db); do not recreate a missing counter journal.
 
-The server stores each device's last accepted client counter and its own server counter in the central database in one commit before sending the welcome. Both stores must remain durable across restarts. The journal's hash chain detects accidental corruption but is not keyed authentication and does not prevent filesystem rollback or a malicious operator from restoring an older copy.
+When an administrator approves a device, lib/device_registry.lua atomically creates its server-side counter record with both values set to zero in the same journal commit as activation and audit. The server refuses to handshake with an active device whose counter record is missing or malformed; it never silently recreates the record. The server stores each device's last accepted client counter and its own server counter in the central database in one commit before sending the welcome. Both stores must remain durable across restarts. The journal's hash chain detects accidental corruption but is not keyed authentication and does not prevent filesystem rollback or a malicious operator from restoring an older copy.
 
-If a counter database is missing, corrupt, or unexpectedly rolled back, fail closed and use a documented recovery/key-rotation procedure. Never delete or recreate it just to make a device reconnect. If both sides' counter state is rolled back to matching old values, a session-key/nonce pair could be repeated.
+If a counter database or per-device counter record is missing, corrupt, or unexpectedly rolled back, fail closed and use a documented recovery/key-rotation procedure. Devices approved by an earlier BankOS build before counter initialization was added need an explicit owner-controlled migration; do not make a first handshake auto-initialize their record. Never delete or recreate it just to make a device reconnect. If both sides' counter state is rolled back to matching old values, a session-key/nonce pair could be repeated.
 
 ## Provisioning
 
