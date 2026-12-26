@@ -126,7 +126,7 @@ On the central computer:
 lua src/server/main.lua
 ~~~
 
-The server opens attached Rednet modems and accepts authenticated device sessions. It supports system.ping, user authentication challenge/proof/logout, and the early bank_service operations account.balance, account.open, transaction.history, and transaction.transfer. Every financial request requires both an active device session and a separate active user session. User roles, account ownership, request schemas, and per-user operation rate limits are checked server-side.
+The server opens attached Rednet modems and accepts authenticated device sessions. It supports system.ping, user authentication challenge/proof/logout, and the early bank_service operations account.list, account.balance, account.open, transaction.history, transaction.status, and transaction.transfer. Every financial request requires both an active device session and a separate active user session. User roles, account ownership, request schemas, and per-user operation rate limits are checked server-side.
 
 The server requires an existing healthy database, initialized auth_meta counter, active device registry, and /keys/server-x25519-runtime.hex. It never initializes a missing database or authentication counter during normal startup.
 
