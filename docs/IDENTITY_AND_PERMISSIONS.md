@@ -45,6 +45,19 @@ The first tool generates separate Ed25519 and X25519 keys with OpenSSL. The Ed25
 
 Enrollment import is currently a local file workflow, not a Rednet enrollment endpoint. The signed-command admin console can approve a pending device after reviewing its metadata with src/server/pending_enrollments.lua. The device/session protocol binds sessions to the Rednet sender ID observed at handshake and checks the device auth_epoch on every server frame. Device disable, re-enable, or revoke increments the epoch and invalidates prior sessions. Device authentication alone is not sufficient to accept financial requests.
 
+## User credential provisioning and login
+
+User passphrases are converted offline into SCRAM-style verifier bundles by tools/provision_user_credential.py. The bundle contains a random salt, PBKDF2 parameters, StoredKey, and ServerKey; it does not contain the plaintext passphrase. Importing the bundle creates a pending user. Only a primary-signed user.enroll.approve command can activate the user and assign the requested role.
+
+The device must authenticate first. The user then completes a separate one-time challenge-response bound to the device's current encrypted session. Passphrases are processed locally by lib/auth_client.lua and are never transmitted. The server consumes the challenge, applies five failed-proof attempts followed by a five-minute lockout, and stores the authenticated user session in memory only. Disabling, re-enabling, or revoking a user increments auth_epoch and invalidates earlier user sessions.
+
+Current policy:
+- Customer: ATM or shop device; may read only accounts owned by their NOVA ID and transfer only from their own active accounts.
+- Banker: banker device; may open accounts for active customers and read account/history records. Banker transfers are disabled.
+- Merchant: shop device; login is available, but payment operations are not implemented.
+
+lib/authorization.lua checks user session validity, role permissions, and account ownership for every bank_service operation. Client-supplied request fields cannot override owner or role values. PBKDF2 runs in CC:Tweaked Lua during login; benchmark the configured iteration count on target hardware. Password reset and account recovery are not implemented.
+
 ## NOVA ADMIN target lifecycle
 The following describes the intended full lifecycle. Only offline key provisioning, local primary bootstrap, signed short-lived commands, replay checks, and local device approval are implemented today. Interactive administrator login sessions, challenge-response login, key rotation/recovery, and remote command transport remain incomplete.
 
@@ -65,9 +78,9 @@ Authorization is server-side and deny-by-default. Permissions are named capabili
 
 | Role | Default scope |
 |---|---|
-| Customer | Own accounts, own cards, own transfers and history |
-| Banker | Customer service and explicitly granted cash/account operations |
-| Merchant | Payment requests and own merchant history |
+| Customer | Own account balances/history and transfers from owned accounts on ATM/shop devices |
+| Banker | Open customer accounts and read account/history records on an approved banker device; transfers disabled |
+| Merchant | Authentication on an approved shop device; payment actions not implemented yet |
 | ATM | Customer-facing requests; no direct ledger write |
 | Shop Terminal | Merchant payment requests; no direct ledger write |
 | Backup Server | Receive/store backup artifacts; restore only if separately granted |
