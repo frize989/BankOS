@@ -35,7 +35,7 @@ BankOS/
   - server/import_user.lua — import offline user verifier as pending
   - server/pending_users.lua — read-only pending user credential review
   - server/admin_console.lua — local signed admin command console
-  - server/main.lua — manually launched ping-only diagnostic server
+  - server/main.lua — central server with device auth, user auth, RBAC, and bank service
   - client/initialize_counters.lua — explicit local counter journal initialization
   - client/migrate_request_counter.lua — preserve old handshake counters while adding request-ID counter
   - client/ping.lua — authenticated device network diagnostic
