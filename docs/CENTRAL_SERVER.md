@@ -16,7 +16,7 @@ Generic Rednet transport adapters now exist in lib/rednet_server.lua and lib/red
 
 ## Device enrollment registry
 
-`lib/device_registry.lua` accepts a device-signed enrollment proof, derives a stable device ID from the Ed25519 public-key fingerprint, and stores the request as pending. An authenticated administrator can approve it with an assigned role, disable/re-enable it, or revoke it. Registry state changes and audit events share one journal commit.
+`lib/device_registry.lua` accepts a device-signed enrollment proof, derives a stable device ID from the Ed25519 public-key fingerprint, and stores the request as pending. An authenticated administrator can approve it with an assigned role, disable/re-enable it, or revoke it. Approval atomically initializes the server-side network replay counters alongside activation and audit state. Registry state changes share one journal commit.
 
 The signed request can be created offline with `tools/sign_device_enrollment.py`. The Ed25519 signing private key stays offline. The live static-X25519 protocol requires the device's X25519 private key to be imported into protected endpoint storage, with the server public key pinned out-of-band. The handshake, directional session keys, replay counters, and encrypted frames exist as a library; the generic Rednet adapters are not launched by the server boot flow or connected to the banking handler.
 
