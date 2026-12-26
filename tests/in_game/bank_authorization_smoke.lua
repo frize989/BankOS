@@ -176,6 +176,16 @@ local bankerCannotTransfer = service:handle(banker, {
 })
 assert(not bankerCannotTransfer)
 
+assert(registry:setStatus("customer_a", "disabled", {
+    primary = true, admin_id = "admin-smoke",
+}, "disable test"))
+local disabledBalance, disabledBalanceError = service:handle(customerA, {
+    type = "account.balance", account_id = "acct_a",
+})
+assert(not disabledBalance and disabledBalanceError:find("session"))
+local bankerAfterDisable = assert(service:handle(banker, { type = "account.list" }))
+assert(#bankerAfterDisable == 1 and bankerAfterDisable[1].account_id == "acct_b")
+
 assert(auth:logout(customerDeviceA))
 assert(auth:logout(customerDeviceB))
 assert(auth:logout(bankerDevice))
