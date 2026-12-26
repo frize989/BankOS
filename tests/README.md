@@ -22,6 +22,6 @@ lua tests/in_game/rednet_transport_smoke.lua
 
 The tests use temporary files under `/data` and remove them after successful completion. If a fixture path already exists, the test should refuse to overwrite it. If a test fails midway, inspect and preserve the fixture before rerunning.
 
-The RFC Ed25519/X25519 test-vector keys and signatures in tests are public test material only. Never reuse them for an actual installation. Network protocol tests use mock device/database records for the in-memory handshake path; the counter-store test exercises the local journal separately.
+The RFC Ed25519/X25519 test-vector keys and signatures in tests are public test material only. Never reuse them for an actual installation. Network protocol tests use mock device/database records for the in-memory handshake path; the counter-store test exercises the local journal separately. Admin dispatch tests include the device-approval callback path but use a fake verifier. No smoke test is a live banking integration.
 
 These scripts are committed test fixtures, not evidence that the tests have been executed. Record the Minecraft version, CC:Tweaked version, result, and any runtime errors when performing real in-game validation.
