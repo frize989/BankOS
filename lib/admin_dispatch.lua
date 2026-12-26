@@ -65,11 +65,12 @@ function Dispatcher:execute(envelope)
         else
             result, detail = self.callbacks.terminateSession(target, authorized.params)
         end
-    elseif operation == "device.revoke" then
-        if type(self.callbacks.revokeDevice) ~= "function" then
+    elseif operation == "device.enroll.approve" or operation == "device.disable"
+        or operation == "device.enable" or operation == "device.revoke" then
+        if type(self.callbacks.deviceRegistry) ~= "function" then
             result, detail = nil, "device registry is not configured"
         else
-            result, detail = self.callbacks.revokeDevice(target, authorized.params)
+            result, detail = self.callbacks.deviceRegistry(operation, target, authorized.params, authorized)
         end
     elseif operation == "system.shutdown" or operation == "system.reboot" then
         if type(self.callbacks.systemControl) ~= "function" then
