@@ -88,12 +88,15 @@ local client = Protocol.newClient({
 })
 
 local hello = assert(client:begin())
-local welcome = assert(server:acceptHello(hello))
+local peerId = 42
+local welcome = assert(server:acceptHello(hello, peerId))
 local clientSession = assert(client:finish(welcome))
 assert(server:sessionCount() == 1)
 
 local first = assert(client:seal({ action = "ping", value = 7 }, "test.ping"))
-local received, principal = assert(server:open(first))
+local wrongPeerResult, wrongPeerError = server:open(first, 43)
+assert(not wrongPeerResult and wrongPeerError:find("peer"))
+local received, principal = assert(server:open(first, peerId))
 assert(received.action == "ping" and received.value == 7)
 assert(principal.device_id == deviceId and principal.device_role == "atm")
 
@@ -101,15 +104,15 @@ local reply = assert(server:seal(clientSession.session_id, { ok = true }, "test.
 local replyPayload = assert(client:open(reply))
 assert(replyPayload.ok == true)
 
-local replay, replayError = server:open(first)
+local replay, replayError = server:open(first, peerId)
 assert(not replay and replayError:find("replayed"))
 
 local validFrame = assert(client:seal({ action = "tamper-check" }, "test.ping"))
 local altered = {}
 for key, value in pairs(validFrame) do altered[key] = value end
 altered.tag = string.rep("0", 32)
-assert(not server:open(altered))
-local afterTamper = assert(server:open(validFrame))
+assert(not server:open(altered, peerId))
+local afterTamper = assert(server:open(validFrame, peerId))
 assert(afterTamper.action == "tamper-check")
 
 -- A restart drops RAM sessions but durable handshake counters continue.
