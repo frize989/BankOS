@@ -121,7 +121,11 @@ function RednetClient:request(payload, messageType, timeout)
         if not session then return nil, connectError end
     end
     local frame, sealError = self.sessionClient:seal(payload, messageType)
-    if not frame then return nil, sealError end
+    if not frame then
+        self.connected = false
+        self.sessionClient:close()
+        return nil, sealError
+    end
     local sent, sendError = self:_send(frame, self.maxWireBytes)
     if not sent then
         self.connected = false
