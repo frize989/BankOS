@@ -13,6 +13,8 @@ BankOS/
   - ledger.lua — account and transfer ledger
   - bank_service.lua — permission-checked central service boundary
   - device_registry.lua — signed device enrollment and lifecycle
+  - network_protocol.lua — static-X25519 handshake and encrypted session frames
+  - network_counter_store.lua — durable client handshake counters
   - supervisor.lua — cooperative BankOS service lifecycle
   - admin.lua, admin_registry.lua, admin_dispatch.lua, admin_console.lua
   - common.lua, vault.lua, network.lua, auth.lua,
@@ -22,7 +24,7 @@ BankOS/
 - data/ — runtime state; never committed
 - keys/ — provisioned private device keys; never committed
 - .update/ — staging, backup and recovery journal; never committed
-- tools/ — offline key provisioning and signed command/enrollment utilities
+- tools/ — offline device/server key provisioning and signed command/enrollment utilities
 - docs/
 - tests/
 
