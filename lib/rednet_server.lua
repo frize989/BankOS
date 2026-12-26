@@ -68,7 +68,7 @@ function RednetServer:openModems()
 end
 
 function RednetServer:_allowSender(sender)
-    if type(sender) ~= "number" or sender < 0 or sender > 65535 or sender % 1 ~= 0 then return false end
+    if type(sender) ~= "number" or sender < 0 or sender % 1 ~= 0 then return false end
     local now = self.clock()
     if now - self.lastSweep >= 30000 then
         for senderId, bucket in pairs(self.rateBuckets) do
@@ -98,7 +98,8 @@ function RednetServer:_send(sender, envelope)
     if not ok or type(encoded) ~= "string" or #encoded > self.maxWireBytes then
         return nil, "cannot encode or send oversized response"
     end
-    local sent, sendError = rednet.send(sender, encoded, PROTOCOL)
+    local callOk, sent, sendError = pcall(rednet.send, sender, encoded, PROTOCOL)
+    if not callOk then return nil, tostring(sent) end
     if sent ~= true then return nil, tostring(sendError or "Rednet send failed") end
     return true
 end
@@ -180,7 +181,12 @@ function RednetServer:serve()
     if not opened then return nil, openError end
     self.running = true
     while self.running do
-        local sender, message = rednet.receive(PROTOCOL, 1)
+        local receiveOk, sender, message = pcall(rednet.receive, PROTOCOL, 1)
+        if not receiveOk then
+            self:_report(nil, "Rednet receive failed: " .. tostring(sender))
+            self.running = false
+            return nil, tostring(sender)
+        end
         if sender ~= nil then self:handle(sender, message) end
     end
     return true
