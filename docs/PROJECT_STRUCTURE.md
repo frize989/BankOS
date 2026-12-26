@@ -17,6 +17,11 @@ BankOS/
   - network_counter_store.lua — durable client handshake counters
   - rednet_server.lua — generic Rednet listener and injected application handler
   - rednet_client.lua — Rednet request/response transport for authenticated sessions
+  - user_registry.lua — pending user credentials and primary-admin lifecycle
+  - auth_service.lua — SCRAM-style server-side challenge/response and user sessions
+  - auth_client.lua — local password-to-proof helper; never sends plaintext passphrases
+  - authorization.lua — role permissions and account ownership policy
+  - rate_limiter.lua — bounded per-user bank-operation rate limiter
 - config/
   - server.example.lua — safe copyable server settings; local server config is never updated
   - client.example.lua — safe copyable device settings; local client config is never updated
@@ -25,11 +30,15 @@ BankOS/
   - server/initialize_database.lua — owner-confirmed first database creation
   - server/bootstrap_admin.lua — owner-confirmed primary NOVA ADMIN public-key bootstrap
   - server/import_enrollment.lua — import signed device request as pending
-  - server/pending_enrollments.lua — read-only pending enrollment review
+  - server/pending_enrollments.lua — read-only pending device enrollment review
+  - server/initialize_auth.lua — initialize one-time user challenge counter
+  - server/import_user.lua — import offline user verifier as pending
+  - server/pending_users.lua — read-only pending user credential review
   - server/admin_console.lua — local signed admin command console
   - server/main.lua — manually launched ping-only diagnostic server
   - client/initialize_counters.lua — explicit local counter journal initialization
   - client/ping.lua — authenticated device network diagnostic
+  - client/banking_terminal.lua — SCRAM user login and role-limited banking terminal
   - supervisor.lua — cooperative BankOS service lifecycle
   - admin.lua, admin_registry.lua, admin_dispatch.lua, admin_console.lua
   - common.lua, vault.lua, network.lua, auth.lua,
@@ -39,7 +48,7 @@ BankOS/
 - data/ — runtime state; never committed
 - keys/ — provisioned private device keys; never committed
 - .update/ — staging, backup and recovery journal; never committed
-- tools/ — offline device/server/admin key provisioning and signed command/enrollment utilities
+- tools/ — offline device/server/admin/user credential provisioning and signed command/enrollment utilities
 - docs/
 - tests/
 
