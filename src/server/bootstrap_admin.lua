@@ -5,7 +5,7 @@ if not fs.exists("/config/bankos-server.lua") then
 end
 local config = dofile("/config/bankos-server.lua")
 if type(config) ~= "table" or type(config.installation_id) ~= "string"
-    or #config.installation_id < 8 then
+    or #config.installation_id < 8 or config.installation_id:match("^REPLACE") then
     error("Invalid server installation configuration.")
 end
 
