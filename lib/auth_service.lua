@@ -149,15 +149,19 @@ function Auth:begin(device, request)
     if activeSessions >= self.maxSessions then return nil, "user authentication session capacity reached" end
     local pendingChallenges, pruneError = self:_pruneChallenges()
     if pendingChallenges == nil then return nil, pruneError end
-    if pendingChallenges >= self.maxPendingChallenges then
-        return nil, "pending authentication challenge capacity reached"
-    end
     if type(device) ~= "table" or type(device.device_id) ~= "string"
         or type(device.session_id) ~= "string" or type(device.device_role) ~= "string" then
         return nil, "authenticated device session required"
     end
     if type(request) ~= "table" or not validId(request.user_id, 48) then
         return nil, "invalid authentication request"
+    end
+    local previousChallenge = self.db:get("auth_challenges", device.session_id)
+    if type(previousChallenge) == "table" and previousChallenge.expires_at > self.clock() then
+        pendingChallenges = math.max(0, pendingChallenges - 1)
+    end
+    if pendingChallenges >= self.maxPendingChallenges then
+        return nil, "pending authentication challenge capacity reached"
     end
     if self.sessions[device.session_id] then
         return nil, "already authenticated; log out before switching users"
@@ -285,10 +289,16 @@ function Auth:finish(device, request)
         if not deleted then return nil, deleteError end
         return nil, "authentication challenge expired"
     end
+    if type(challenge.expires_at) ~= "number" or challenge.expires_at < 0 then
+        return nil, "authentication challenge expiry is malformed; maintenance required"
+    end
     local suppliedProof = fromHex(request.proof, 32)
     if not suppliedProof then return nil, "authentication proof encoding rejected" end
     local storedKey = fromHex(user.stored_key, 32)
     local serverKey = fromHex(user.server_key, 32)
+    if not storedKey or not serverKey then
+        return nil, "credential verifier is malformed; administrator recovery required"
+    end
     local signature = self.crypto.hmacSha256(storedKey,
         "NOVA-AUTH-CLIENT-SIGNATURE-V1\0" .. challenge.auth_message)
     local clientKey = xorBytes(suppliedProof, signature)
@@ -412,8 +422,12 @@ function Auth:validatePrincipal(principal)
 end
 
 function Auth:logout(device)
-    if type(device) ~= "table" or type(device.session_id) ~= "string" then return false end
+    if type(device) ~= "table" or type(device.session_id) ~= "string"
+        or type(device.device_id) ~= "string" then return false end
     local session = self.sessions[device.session_id]
+    if session and (session.device_id ~= device.device_id or session.device_role ~= device.device_role) then
+        return nil, "user session does not belong to this device"
+    end
     self.sessions[device.session_id] = nil
     local operations = {
         { op = "delete", table = "auth_challenges", key = device.session_id },
