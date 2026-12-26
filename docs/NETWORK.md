@@ -2,7 +2,7 @@
 
 ## Transport boundary
 
-Rednet is an untrusted message transport. It does not provide confidentiality, authentication, integrity, authorization, or replay protection. Generic transport adapters now exist in lib/rednet_server.lua and lib/rednet_client.lua. They exchange JSON strings, open available modems, apply a raw-message size limit, and apply a basic per-Rednet-sender rate limit on the server. They are not started by the BankOS boot flow and are not yet wired to a finished application router or bank-service authorization layer.
+Rednet is an untrusted message transport. It does not provide confidentiality, authentication, integrity, authorization, or replay protection. Generic transport adapters exist in lib/rednet_server.lua and lib/rednet_client.lua. The manually launched central server uses them for device authentication, user login, and the early bank_service handler. The device protocol remains a separate first layer; successful device authentication alone never grants a user or account permission.
 
 ## Implemented protocol: bankos_secure_v1
 
@@ -69,17 +69,37 @@ python tools/provision_server_key.py --output-dir server-keys --export-runtime-h
 
 Pin the printed server public-key hex on every client through a trusted installation procedure. Transfer the server runtime private key securely to /keys on the central server. Keep both PEM backups offline and encrypted. The runtime X25519 private keys are secrets: anyone who reads one can impersonate that endpoint and derive that endpoint's recorded session traffic.
 
+## User authentication layer
+
+The device session is followed by a separate SCRAM-style challenge-response flow in lib/auth_service.lua and lib/auth_client.lua.
+
+1. User passphrases are provisioned offline by tools/provision_user_credential.py. The bundle contains a random 16-byte salt, PBKDF2 iteration count, StoredKey, and ServerKey; it never contains the plaintext passphrase.
+2. The credential bundle is imported locally as pending by src/server/import_user.lua and activated only by a primary-signed user.enroll.approve command.
+3. auth.begin issues a challenge bound to installation ID, user ID, device ID, and the current network session. A durable, monotonic server counter makes each challenge unique without a runtime random generator.
+4. The client derives the PBKDF2 salted password locally, sends a SCRAM-style proof, and verifies the server proof. The passphrase is never sent over Rednet.
+5. The server consumes each challenge once, stores failed-attempt state, locks the user after five failed proofs for five minutes, and keeps a successful user session in RAM only.
+6. Every financial request must include the current authenticated network frame and is converted into a user principal by Auth:principal. Authorization:authorize revalidates the user session, role, device binding, user auth_epoch, and account ownership on every operation.
+
+Implemented roles and capabilities:
+- customer on ATM or shop device: read only owned accounts/history; transfer only from an owned account to an active destination.
+- banker on banker device: open an account for an active customer and read account/history data. Banker transfers are not enabled.
+- merchant on shop device: authentication exists, but merchant payment operations are not implemented.
+
+The client terminal is src/client/banking_terminal.lua. It supports login, balance, history, customer transfers, and banker account opening. A network timeout invalidates the device session; the user must log in again. For an uncertain transfer, reuse the exact same request_id and payload after checking history.
+
+This is an early SCRAM-style design, not an independently reviewed PAKE. The server stores verifier material, not passphrases; database theft still leaks user metadata and verifier values. PBKDF2 is computed in CC:Tweaked Lua on login; test the configured cost on the target hardware. The current default is 20,000 iterations.
+
 ## Security limitations
 
 This is static-static X25519; it does **not** provide forward secrecy. Later compromise of a device private key or the server private key can expose previously recorded sessions for that device. Rotating keys requires a coordinated reprovisioning procedure.
 
 CC:Tweaked is not a secure enclave. Anyone with sufficient world/operator or filesystem access may inspect runtime keys, memory, or traffic. The database journal does not provide rollback resistance. There is no completed recovery ceremony, key rotation manager, automatic server bootstrap, per-device rate limiter, or live in-game validation yet. The basic Rednet rate limiter is keyed by Rednet sender ID, not a durable device identity, and caps its in-memory sender buckets (default 1,024) to limit memory growth. A durable per-device rate limiter is not implemented.
 
-This layer authenticates a device, not a customer or banker. Server.open returns a device principal containing device ID, assigned device role, session ID, and message type; it does not create the user_id principal required by lib/bank_service.lua. The Rednet server adapter requires an injected handler; that handler must explicitly allowlist message types and deny operations the device role cannot perform. Customer login, banker login, production RBAC, and account ownership checks must be implemented before routing frames to financial operations.
+The network protocol authenticates a device; the separate Auth service authenticates a customer, banker, or merchant. The Rednet server passes only the device principal returned by Server.open to the application handler. The handler must call Auth:principal and must never construct user identity from request JSON. BankService then invokes the account/role authorization layer before calling the ledger.
 
 ## Reliability
 
 A financial client must keep its application request_id stable when retrying an uncertain operation, while transmitting the retry in a new authenticated frame with a new sequence number. A network timeout is not proof that a transaction failed. The Rednet client abandons the uncertain session after a request timeout; the next request establishes a fresh session. The caller must retry the same financial request with the exact same request_id and payload. The central ledger's idempotency outcome remains authoritative.
 
 
-For the manual ping-only device/server setup, enrollment import, primary admin approval, and client configuration, see docs/NETWORK_SETUP.md.
+For the device/user setup, credential provisioning, primary admin approvals, and client terminal instructions, see docs/NETWORK_SETUP.md.
