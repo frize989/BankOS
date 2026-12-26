@@ -19,6 +19,8 @@ def allowed(path: str) -> bool:
         return False
     if path == "nova.lua":
         return True
+    if path in {"config/server.example.lua", "config/client.example.lua"}:
+        return True
     if path == "lib/updater.lua":
         return False
     if path.startswith(("lib/", "src/", "vendor/ccryptolib/")):
