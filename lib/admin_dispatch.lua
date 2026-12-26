@@ -65,6 +65,13 @@ function Dispatcher:execute(envelope)
         else
             result, detail = self.callbacks.terminateSession(target, authorized.params)
         end
+    elseif operation == "user.enroll.approve" or operation == "user.disable"
+        or operation == "user.enable" or operation == "user.revoke" then
+        if type(self.callbacks.userRegistry) ~= "function" then
+            result, detail = nil, "user registry is not configured"
+        else
+            result, detail = self.callbacks.userRegistry(operation, target, authorized.params, authorized)
+        end
     elseif operation == "device.enroll.approve" or operation == "device.disable"
         or operation == "device.enable" or operation == "device.revoke" then
         if type(self.callbacks.deviceRegistry) ~= "function" then
