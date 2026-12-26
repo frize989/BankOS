@@ -17,6 +17,7 @@ lua tests/in_game/bank_service_smoke.lua
 lua tests/in_game/device_registry_smoke.lua
 lua tests/in_game/network_counter_store_smoke.lua
 lua tests/in_game/network_protocol_smoke_v2.lua
+lua tests/in_game/rednet_transport_smoke.lua
 ```
 
 The tests use temporary files under `/data` and remove them after successful completion. If a fixture path already exists, the test should refuse to overwrite it. If a test fails midway, inspect and preserve the fixture before rerunning.
