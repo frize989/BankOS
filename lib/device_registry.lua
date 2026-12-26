@@ -137,12 +137,19 @@ function DeviceRegistry:approve(deviceId, assignedRole, actor)
     local device = self.db:get("devices", deviceId)
     if not device then return nil, "unknown device" end
     if device.status ~= "pending" then return nil, "device is not pending approval" end
+    if self.db:get("network_device_counters", deviceId) ~= nil then
+        return nil, "network counter state already exists; manual recovery review required"
+    end
     device.status = "active"
     device.assigned_role = assignedRole
     device.approved_by = actor.user_id
     device.approved_at = self.clock()
     local committed, commitError = self.db:commit({
         { op = "put", table = "devices", key = deviceId, value = device },
+        {
+            op = "put", table = "network_device_counters", key = deviceId,
+            value = { last_client_counter = 0, server_counter = 0 },
+        },
         self:_audit("device_enrollment_approved", deviceId, actor, assignedRole),
     }, { type = "device_approved", device_id = deviceId, assigned_role = assignedRole })
     if not committed then return nil, commitError end
