@@ -37,7 +37,7 @@ settings.lua contains only the release Ed25519 public key in hexadecimal. The ma
 The manifest is fetched from the immutable tag path under raw.githubusercontent.com. Its tag must match the GitHub latest-release tag. The manifest signature is verified before any listed source file is downloaded. Every file's byte count and SHA-256 are checked before staging.
 
 ## Path and resource policy
-The updater accepts only Lua source under lib/, src/, vendor/ccryptolib/, plus the upstream CCryptoLib license. It rejects absolute paths, traversal, backslashes, duplicate paths, oversized files, and releases over the configured total size. startup.lua, settings.lua, updater.lua, /data, /keys, and backups are never update targets.
+The updater accepts only Lua source under lib/, src/, vendor/ccryptolib/, the two exact files config/server.example.lua and config/client.example.lua, plus the upstream CCryptoLib license. Local runtime files such as /config/bankos-server.lua, /config/bankos-client.lua, private keys, and data remain outside the updater allowlist. It rejects absolute paths, traversal, backslashes, duplicate paths, oversized files, and releases over the configured total size. startup.lua, settings.lua, updater.lua, /data, /keys, and backups are never update targets.
 
 ## Installation and recovery
 Files are downloaded into /.update/stage. A journal records the previous existence of every target before replacement. Existing files are moved to /.update/backup, then staged files are activated. If the computer reboots mid-installation, startup recovery restores the prior files from the journal before checking for another update.
