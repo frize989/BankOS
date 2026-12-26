@@ -10,7 +10,7 @@ CCryptoLib is vendored at pinned commit 14489aa1ec408f8a07e1292be5ef91dfe8567c74
 Optional capability discovery for Chat Box, Player Detector, Geo Scanner, Inventory Manager, ME/RS Bridge, Environment Detector, Redstone Integrator and Colony Integrator. Missing peripherals must not prevent boot. Player/world data is never authentication.
 
 ## Phase 4 — Device identity and enrollment
-Early implementation committed: signed offline enrollment request format/tool, device ID derived from Ed25519 public-key fingerprint, pending registry, administrator approval with assigned role, disable/re-enable/revoke lifecycle, and journaled audit. Phase remains OPEN: live network enrollment, authenticated handshake, device session establishment, copied-identity handling, and in-game tests are missing.
+Early implementation committed: signed offline enrollment request format/tool, device ID derived from Ed25519 public-key fingerprint, pending registry, administrator approval with assigned role, disable/re-enable/revoke lifecycle, and journaled audit. Phase remains OPEN: the enrollment workflow is not connected to the Rednet adapters, copied-identity handling and recovery/rotation procedures are missing, and in-game tests have not run.
 
 ## Phase 5 — Authenticated network protocol
 Early library implementation committed: static-X25519/HMAC handshake, pinned server proof, per-device monotonic client/server handshake counters, HKDF-derived directional ChaCha20-Poly1305 keys, sequence-bound nonces, exact in-order receive checks, session expiry, device status checks, and in-memory session invalidation on server restart. Client counters persist through a local journal. Phase remains OPEN: generic Rednet client/server adapters with raw JSON size limits and per-sender rate limiting are committed, but no automatic server bootstrap or finished application router exists. No durable per-device rate limiter, customer/banker session, forward secrecy, anti-rollback guarantee, recovery/key-rotation ceremony, or in-game execution is present.
@@ -28,7 +28,7 @@ Early implementation committed: local primary public-key bootstrap, delegated ad
 Early deny-by-default permission checks and a narrow delegated permission set are present in the admin verifier/registry. Full server-side RBAC, customer/banker/merchant permissions, session/device authorization, and two-person approval remain OPEN.
 
 ## Phase 10 — Central server
-Early internal request boundary committed in `lib/bank_service.lua` for account open/balance, transfer, and history, with injected deny-by-default authorization and optional rate limiting. This is not yet a network server: device enrollment, authenticated Rednet sessions, real RBAC/ownership checks, customer authentication, and server boot orchestration remain OPEN.
+Early internal request boundary committed in `lib/bank_service.lua` for account open/balance, transfer, and history, with injected deny-by-default authorization and optional rate limiting. The generic Rednet adapters and authenticated device-session library are committed, but automatic server boot orchestration, real RBAC/ownership checks, customer authentication, and wiring into the banking service remain OPEN.
 
 ## Phase 11 — Banker workstation
 Implement banker authentication and permission-aware workflows.
@@ -55,7 +55,7 @@ Implement health, metrics, audit search, security events and reports with permis
 Implement terminal/monitor interfaces, keyboard navigation, pagination, status, confirmations and accessibility fallback.
 
 ## Phase 19 — Integration and security tests
-Smoke-test scripts now cover software crypto, updater recovery, supervisor lifecycle, admin registry, admin signature/replay verification, command dispatch, journal/ledger idempotency, corruption fail-closed behavior, and central service authorization. They are committed but have not been executed in Minecraft. Run unit, simulated integration and actual in-game tests; report each category separately. Never claim an in-game test based on a simulator.
+Smoke-test scripts now cover software crypto, updater recovery, supervisor lifecycle, admin registry, admin signature/replay verification, command dispatch, journal/ledger idempotency, corruption fail-closed behavior, central service authorization, durable network counters, authenticated protocol frames, and mocked Rednet transport. They are committed but have not been executed in Minecraft. Run unit, simulated integration and actual in-game tests; report each category separately. Never claim an in-game test based on a simulator.
 
 ## Phase 20 — Documentation and release
 Finalize installation, admin, user, security, network, crypto, backup and recovery documentation. Publish signed GitHub release artifacts.
