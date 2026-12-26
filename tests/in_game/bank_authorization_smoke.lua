@@ -92,6 +92,19 @@ assert(service:handle(banker, {
     type = "account.open", account_id = "acct_b", owner_id = "customer_b", currency = "MARK",
 }))
 
+local customerAccounts = assert(service:handle(customerA, { type = "account.list" }))
+assert(#customerAccounts == 1 and customerAccounts[1].account_id == "acct_a")
+assert(customerAccounts[1].owner_id == nil)
+
+local bankerAccounts = assert(service:handle(banker, { type = "account.list", limit = 100 }))
+assert(#bankerAccounts == 2)
+assert(bankerAccounts[1].owner_id ~= nil and bankerAccounts[2].owner_id ~= nil)
+
+local extraListField, extraListError = service:handle(customerA, {
+    type = "account.list", owner_id = "customer_b",
+})
+assert(not extraListField and extraListError:find("unexpected request field"))
+
 -- Fixture funding, performed directly by the trusted test harness.
 assert(db:commit({
     { op = "put", table = "transactions", key = "funding-fixture", value = {
