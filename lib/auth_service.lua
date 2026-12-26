@@ -112,6 +112,14 @@ function Auth:begin(device, request)
     if type(user.locked_until) == "number" and user.locked_until > self.clock() then
         return nil, "authentication temporarily locked"
     end
+    if type(user.auth_epoch) ~= "number" or user.auth_epoch < 1
+        or user.auth_epoch % 1 ~= 0 or user.auth_epoch > MAX_COUNTER then
+        return nil, "user authentication epoch is malformed; administrator recovery required"
+    end
+    if type(user.failed_attempts) ~= "number" or user.failed_attempts < 0
+        or user.failed_attempts >= MAX_FAILURES or user.failed_attempts % 1 ~= 0 then
+        return nil, "user authentication failure state is malformed; administrator recovery required"
+    end
     if not fromHex(user.salt, 16) or not fromHex(user.stored_key, 32)
         or not fromHex(user.server_key, 32)
         or type(user.iterations) ~= "number" or user.iterations < 10000
@@ -196,6 +204,7 @@ function Auth:finish(device, request)
     local user = self.db:get("users", challenge.user_id)
     if type(user) ~= "table" or user.status ~= "active"
         or user.installation_id ~= self.installationId
+        or type(user.auth_epoch) ~= "number" or user.auth_epoch < 1
         or user.auth_epoch ~= challenge.user_auth_epoch then
         return nil, "authentication credential changed; start again"
     end
@@ -248,6 +257,7 @@ function Auth:finish(device, request)
         user_id = user.user_id,
         role = user.role,
         device_id = device.device_id,
+        device_role = device.device_role,
         network_session_id = device.session_id,
         user_auth_epoch = user.auth_epoch,
         expires_at = math.min(self.clock() + self.sessionTTL, self.clock() + 300000),
@@ -302,6 +312,7 @@ function Auth:validatePrincipal(principal)
     local session = self.sessions[principal.session_id]
     if not session or session.user_id ~= principal.user_id
         or session.device_id ~= principal.device_id or session.role ~= principal.role
+        or session.device_role ~= principal.device_role
         or session.expires_at <= self.clock() then
         self.sessions[principal.session_id] = nil
         return nil, "user authentication session is missing, expired, or mismatched"
