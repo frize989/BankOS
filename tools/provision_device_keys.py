@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Generate offline Ed25519 and X25519 device identity keys with OpenSSL.
 
-Run this on a trusted workstation, never inside CC:Tweaked. The private PEM
-files are written locally and must never be committed or copied to Minecraft.
+Run on a trusted workstation. The Ed25519 signing key stays offline. A live
+BankOS network client must import its X25519 private key; exporting that key
+is an explicit, security-sensitive option.
 """
 from __future__ import annotations
 
@@ -28,6 +29,11 @@ def public_hex(private_path: Path) -> str:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output-dir", default="device-keys")
+    parser.add_argument(
+        "--export-x25519-runtime-hex",
+        action="store_true",
+        help="also export the X25519 private scalar as a hex file for secure transfer to the endpoint",
+    )
     args = parser.parse_args()
     output_dir = Path(args.output_dir)
 
@@ -54,8 +60,24 @@ def main() -> int:
         print(f"Ed25519 public hex:  {ed_public}")
         print(f"X25519 public hex:   {x_public}")
         print()
-        print("Keep both private PEM files offline. Back them up securely.")
-        print("Never commit them, paste them into chat, or copy them to the Minecraft computer.")
+        print("Keep both PEM files in encrypted offline storage with secure backups.")
+        print("The Ed25519 private key is used only to sign enrollment material and must stay offline.")
+        if args.export_x25519_runtime_hex:
+            private_der = run("openssl", "pkey", "-in", str(x_private), "-outform", "DER")
+            if len(private_der) < 32:
+                raise ValueError("OpenSSL returned a short X25519 private key")
+            runtime_key = output_dir / "device-x25519-runtime.hex"
+            runtime_key.write_text(private_der[-32:].hex() + "\n", encoding="ascii")
+            try:
+                os.chmod(runtime_key, 0o600)
+            except OSError:
+                pass
+            print(f"X25519 runtime private key export: {runtime_key}")
+            print("Transfer this file securely to the device's /keys directory; never commit or paste it.")
+            print("Anyone who reads this file can impersonate this device and derive its recorded sessions.")
+        else:
+            print("No runtime key was exported. Use --export-x25519-runtime-hex when provisioning a live network device.")
+        print("CC:Tweaked filesystem access is not a secure enclave; protect the endpoint and its /keys directory.")
         return 0
     except (OSError, ValueError, subprocess.CalledProcessError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
