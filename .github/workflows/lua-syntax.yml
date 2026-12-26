@@ -1,0 +1,27 @@
+name: Lua 5.2 syntax
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Install Lua 5.2
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y lua5.2
+      - name: Parse all Lua files
+        shell: bash
+        run: |
+          set -euo pipefail
+          count=0
+          while IFS= read -r -d '' file; do
+            luac5.2 -p "$file"
+            count=$((count + 1))
+          done < <(find . -type f -name '*.lua' -not -path './.git/*' -print0)
+          echo "Lua 5.2 syntax passed for $count files."
