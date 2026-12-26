@@ -3,6 +3,7 @@ data/
 keys/
 device-keys/
 server-keys/
+admin-keys/
 *.x25519-runtime.hex
 backups/
 *.key
@@ -13,6 +14,7 @@ backups/
 *.journal
 *.secret
 *.enrollment.json
+*.admin-command.json
 enrollment*.json
 *.pin
 *.log
