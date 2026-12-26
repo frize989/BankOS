@@ -51,7 +51,6 @@ if not privateHex then
     stop(keyError)
     return
 end
-local privateKey = Protocol and nil
 local ProtocolModule = dofile("/lib/network_protocol.lua")
 privateKey = ProtocolModule.decodeHex(privateHex, 32)
 if not privateKey then
