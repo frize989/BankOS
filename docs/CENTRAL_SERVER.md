@@ -7,6 +7,7 @@
 Current allowlisted request types:
 - `account.open` — requires `account.open`.
 - `account.balance` — requires `account.read`.
+- `account.list` — requires `account.list`; customer results are scoped to the current user, banker results include owner IDs.
 - `transaction.transfer` — requires `transaction.transfer`.
 - `transaction.history` — requires `transaction.read`.
 
