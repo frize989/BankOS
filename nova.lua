@@ -129,6 +129,10 @@ while true do
     print("7. Bootstrap primary NOVA ADMIN (first install)")
     print("8. Initialize this device's network counters")
     print("9. Scan optional Advanced Peripherals")
+    print("10. Start customer/banker terminal")
+    print("11. Initialize user authentication (first setup)")
+    print("12. Import pending user credential")
+    print("13. Review pending user credentials")
     print("0. Exit to shell")
     print("")
     write("Select: ")
@@ -152,6 +156,14 @@ while true do
         runScript("src/client/initialize_counters.lua", "INITIALIZE CLIENT COUNTERS")
     elseif choice == "9" then
         showPeripheralCapabilities()
+    elseif choice == "10" then
+        runScript("src/client/banking_terminal.lua", "USER BANKING TERMINAL")
+    elseif choice == "11" then
+        runScript("src/server/initialize_auth.lua", "INITIALIZE USER AUTHENTICATION")
+    elseif choice == "12" then
+        runScript("src/server/import_user.lua", "IMPORT USER CREDENTIAL")
+    elseif choice == "13" then
+        runScript("src/server/pending_users.lua", "PENDING USER CREDENTIALS")
     elseif choice == "0" then
         term.clear()
         term.setCursorPos(1, 1)
