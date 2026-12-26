@@ -117,8 +117,6 @@ local function sealFrame(options, session, direction, payload, messageType)
     if session.sendSequence >= MAX_COUNTER then return nil, "session send sequence exhausted" end
 
     local sequence = session.sendSequence + 1
-    -- Consume the sequence before encryption: failed sends must never reuse a nonce.
-    session.sendSequence = sequence
 
     local key, prefix
     if direction == "client_to_server" then
@@ -135,6 +133,8 @@ local function sealFrame(options, session, direction, payload, messageType)
     local nonce = frameNonce(prefix, sequence)
     local sealed, sealError = options.crypto.seal(key, nonce, plaintext, aad)
     if not sealed then return nil, sealError end
+    -- A failed local encode/encryption must not create a gap at the remote receiver.
+    session.sendSequence = sequence
 
     return {
         protocol = Protocol.VERSION,
