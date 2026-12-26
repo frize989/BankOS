@@ -461,19 +461,22 @@ while true do
         print("1. Log in")
         print("0. Exit")
     else
-        print("1. List accounts")
-        print("2. Account balance")
-        print("3. Transaction history")
         if loggedInRole == "customer" then
+            print("1. List my accounts")
+            print("2. Account balance")
+            print("3. Transaction history")
             print("4. Transfer Marks")
             print("5. Reconcile pending transfer")
             print("6. Log out")
         elseif loggedInRole == "banker" then
+            print("1. List active accounts")
+            print("2. Account balance")
+            print("3. Transaction history")
             print("4. Open customer account")
             print("5. Log out")
         else
-            print("4. No merchant operations are enabled yet")
-            print("5. Log out")
+            print("Merchant payment operations are not enabled yet.")
+            print("4. Log out")
         end
         print("0. Exit")
     end
@@ -484,7 +487,19 @@ while true do
         elseif choice == "0" then break
         else print("Unknown option."); sleep(1) end
     else
-        if choice == "1" then showAccounts()
+        if loggedInRole == "merchant" then
+            if choice == "4" then
+                local response = client:request({}, "auth.logout")
+                if response and response.ok then print("Logged out.") end
+                client:close()
+                loggedIn = false
+                loggedInRole = nil
+                sleep(1)
+            else
+                print("Merchant payment operations are not implemented.")
+                sleep(2)
+            end
+        elseif choice == "1" then showAccounts()
         elseif choice == "2" then printBalance()
         elseif choice == "3" then showHistory()
         elseif choice == "4" then
@@ -492,9 +507,6 @@ while true do
                 transfer()
             elseif loggedInRole == "banker" then
                 openAccount()
-            else
-                print("Merchant operations are not implemented.")
-                sleep(2)
             end
         elseif choice == "5" and loggedInRole == "customer" then
             reconcilePendingTransfer()
