@@ -112,7 +112,7 @@ function CounterStore:nextRequestId(deviceId)
     }, { type = "network_request_counter", counter = nextValue, device_id = deviceId })
     if not committed then return nil, commitError end
     local fingerprint = deviceId:sub(5):lower()
-    return "req-" .. fingerprint .. "-" .. tostring(nextValue)
+    return "req-" .. fingerprint .. "-" .. string.format("%.0f", nextValue)
 end
 
 function CounterStore:status()
