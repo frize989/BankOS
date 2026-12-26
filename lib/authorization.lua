@@ -61,6 +61,11 @@ function Authorization:authorize(principal, permission, request)
             or (principal.role == "customer" and account.owner_id ~= principal.user_id) then
             return false, "account is unavailable"
         end
+        local owner = self.db:get("users", account.owner_id)
+        if type(owner) ~= "table" or owner.status ~= "active"
+            or owner.role ~= "customer" or owner.installation_id ~= self.auth.installationId then
+            return false, "account is unavailable"
+        end
         return true
     end
 
@@ -75,6 +80,12 @@ function Authorization:authorize(principal, permission, request)
         end
         local destination = self.db:get("accounts", request.to_account)
         if not destination or destination.status ~= "active" then
+            return false, "destination account is unavailable"
+        end
+        local destinationOwner = self.db:get("users", destination.owner_id)
+        if type(destinationOwner) ~= "table" or destinationOwner.status ~= "active"
+            or destinationOwner.role ~= "customer"
+            or destinationOwner.installation_id ~= self.auth.installationId then
             return false, "destination account is unavailable"
         end
         return true
