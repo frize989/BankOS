@@ -1,0 +1,312 @@
+-- NOVA customer/banker authentication service.
+-- SCRAM-style challenge-response; plaintext passwords never enter server storage.
+local Auth = {}
+Auth.__index = Auth
+Auth.PROTOCOL = "NOVA-AUTH-SCRAM-SHA256-V1"
+
+local MAX_COUNTER = 9007199254740991
+local CHALLENGE_TTL = 30000
+local SESSION_TTL = 300000
+local MAX_FAILURES = 5
+local LOCKOUT_MS = 300000
+
+local function fromHex(value, bytes)
+    if type(value) ~= "string" or #value ~= bytes * 2 or value:find("[^%x]") then return nil end
+    return (value:gsub("..", function(pair) return string.char(tonumber(pair, 16)) end))
+end
+local function toHex(value)
+    return (value:gsub(".", function(c) return string.format("%02x", string.byte(c)) end))
+end
+local function validId(value, limit)
+    return type(value) == "string" and #value >= 3 and #value <= limit
+        and value:match("^[%w_%-]+$") ~= nil
+end
+local function constantTimeEqual(left, right)
+    if type(left) ~= "string" or type(right) ~= "string" or #left ~= #right then return false end
+    local difference = 0
+    for index = 1, #left do
+        difference = bit32.bor(difference, bit32.bxor(left:byte(index), right:byte(index)))
+    end
+    return difference == 0
+end
+local function xorBytes(left, right)
+    if type(left) ~= "string" or type(right) ~= "string" or #left ~= #right then return nil end
+    local output = {}
+    for index = 1, #left do
+        output[index] = string.char(bit32.bxor(left:byte(index), right:byte(index)))
+    end
+    return table.concat(output)
+end
+local function deviceCanUseRole(deviceRole, userRole)
+    if userRole == "customer" then return deviceRole == "atm" or deviceRole == "shop" end
+    if userRole == "banker" then return deviceRole == "banker" end
+    if userRole == "merchant" then return deviceRole == "shop" end
+    return false
+end
+
+function Auth.initialize(database)
+    assert(type(database) == "table" and type(database.get) == "function"
+        and type(database.commit) == "function", "database required")
+    if database:get("auth_meta", "global") ~= nil then
+        return nil, "authentication state already exists"
+    end
+    local committed, commitError = database:commit({
+        { op = "put", table = "auth_meta", key = "global", value = { challenge_counter = 0 } },
+    }, { type = "auth_initialize" })
+    if not committed then return nil, commitError end
+    return true
+end
+
+function Auth.new(options)
+    options = options or {}
+    assert(type(options.database) == "table", "database required")
+    assert(type(options.crypto) == "table" and options.crypto.isReady(), "ready crypto provider required")
+    assert(type(options.installationId) == "string" and #options.installationId > 0, "installation ID required")
+    local self = setmetatable({}, Auth)
+    self.db = options.database
+    self.crypto = options.crypto
+    self.installationId = options.installationId
+    self.clock = options.clock or function() return os.epoch("utc") end
+    self.sessionTTL = options.sessionTTL or SESSION_TTL
+    self.sessions = {}
+    assert(self.sessionTTL >= 30000 and self.sessionTTL <= 900000, "auth session TTL must be 30 seconds..15 minutes")
+    return self
+end
+
+function Auth:_audit(action, userId, device, detail)
+    local sequence = self.db:integrity().sequence + 1
+    return {
+        op = "put",
+        table = "audit_events",
+        key = "auth-" .. tostring(userId) .. "-" .. tostring(sequence),
+        value = {
+            type = action, user_id = userId,
+            actor = {
+                user_id = userId,
+                device_id = device and device.device_id or "unknown",
+                session_id = device and device.session_id or "unknown",
+            },
+            detail = tostring(detail or ""),
+            at = self.clock(),
+        },
+    }
+end
+
+function Auth:begin(device, request)
+    if type(device) ~= "table" or type(device.device_id) ~= "string"
+        or type(device.session_id) ~= "string" or type(device.device_role) ~= "string" then
+        return nil, "authenticated device session required"
+    end
+    if type(request) ~= "table" or not validId(request.user_id, 48) then
+        return nil, "invalid authentication request"
+    end
+    if self.sessions[device.session_id] then
+        return nil, "already authenticated; log out before switching users"
+    end
+    local user = self.db:get("users", request.user_id)
+    if type(user) ~= "table" or user.status ~= "active"
+        or user.installation_id ~= self.installationId
+        or not deviceCanUseRole(device.device_role, user.role) then
+        return nil, "authentication rejected"
+    end
+    if type(user.locked_until) == "number" and user.locked_until > self.clock() then
+        return nil, "authentication temporarily locked"
+    end
+    if not fromHex(user.salt, 16) or not fromHex(user.stored_key, 32)
+        or not fromHex(user.server_key, 32)
+        or type(user.iterations) ~= "number" or user.iterations < 10000
+        or user.iterations > 200000 or user.iterations % 1 ~= 0 then
+        return nil, "credential record is malformed; administrator recovery required"
+    end
+
+    local meta = self.db:get("auth_meta", "global")
+    if type(meta) ~= "table" or type(meta.challenge_counter) ~= "number"
+        or meta.challenge_counter < 0 or meta.challenge_counter >= MAX_COUNTER
+        or meta.challenge_counter % 1 ~= 0 then
+        return nil, "authentication counter missing or malformed; maintenance required"
+    end
+    local counter = meta.challenge_counter + 1
+    local expiresAt = self.clock() + CHALLENGE_TTL
+    local base = {
+        protocol = Auth.PROTOCOL,
+        installation_id = self.installationId,
+        user_id = user.user_id,
+        device_id = device.device_id,
+        network_session_id = device.session_id,
+        challenge_counter = counter,
+        expires_at = expiresAt,
+    }
+    local baseJson = self.db.canonicalJSON(base)
+    local challengeId = toHex(self.crypto.sha256("NOVA-AUTH-CHALLENGE-ID-V1\0" .. baseJson))
+    local authMessageObject = {
+        protocol = Auth.PROTOCOL,
+        installation_id = self.installationId,
+        user_id = user.user_id,
+        device_id = device.device_id,
+        network_session_id = device.session_id,
+        challenge_id = challengeId,
+        challenge_counter = counter,
+        expires_at = expiresAt,
+        salt = user.salt,
+        iterations = user.iterations,
+    }
+    local authMessage = self.db.canonicalJSON(authMessageObject)
+    local challenge = {
+        challenge_id = challengeId,
+        user_id = user.user_id,
+        device_id = device.device_id,
+        network_session_id = device.session_id,
+        user_auth_epoch = user.auth_epoch,
+        expires_at = expiresAt,
+        auth_message = authMessage,
+    }
+    local committed, commitError = self.db:commit({
+        { op = "put", table = "auth_meta", key = "global", value = { challenge_counter = counter } },
+        { op = "put", table = "auth_challenges", key = device.session_id, value = challenge },
+        self:_audit("auth_challenge_issued", user.user_id, device, tostring(counter)),
+    }, { type = "auth_challenge", user_id = user.user_id, device_id = device.device_id, counter = counter })
+    if not committed then return nil, "cannot persist authentication challenge: " .. tostring(commitError) end
+
+    return {
+        protocol = Auth.PROTOCOL,
+        challenge_id = challengeId,
+        user_id = user.user_id,
+        salt = user.salt,
+        iterations = user.iterations,
+        challenge_counter = counter,
+        expires_at = expiresAt,
+        auth_message = authMessage,
+    }
+end
+
+function Auth:finish(device, request)
+    if type(device) ~= "table" or type(device.device_id) ~= "string"
+        or type(device.session_id) ~= "string" then
+        return nil, "authenticated device session required"
+    end
+    if type(request) ~= "table" or type(request.challenge_id) ~= "string"
+        or type(request.proof) ~= "string" then
+        return nil, "invalid authentication proof"
+    end
+    local challenge = self.db:get("auth_challenges", device.session_id)
+    if type(challenge) ~= "table" or challenge.challenge_id ~= request.challenge_id
+        or challenge.device_id ~= device.device_id or challenge.network_session_id ~= device.session_id then
+        return nil, "authentication challenge is missing or does not match this device session"
+    end
+    local user = self.db:get("users", challenge.user_id)
+    if type(user) ~= "table" or user.status ~= "active"
+        or user.installation_id ~= self.installationId
+        or user.auth_epoch ~= challenge.user_auth_epoch then
+        return nil, "authentication credential changed; start again"
+    end
+    if challenge.expires_at <= self.clock() then
+        local deleted, deleteError = self.db:commit({
+            { op = "delete", table = "auth_challenges", key = device.session_id },
+        }, { type = "auth_challenge_expired", user_id = user.user_id })
+        if not deleted then return nil, deleteError end
+        return nil, "authentication challenge expired"
+    end
+    local suppliedProof = fromHex(request.proof, 32)
+    if not suppliedProof then return nil, "authentication proof encoding rejected" end
+    local storedKey = fromHex(user.stored_key, 32)
+    local serverKey = fromHex(user.server_key, 32)
+    local signature = self.crypto.hmacSha256(storedKey,
+        "NOVA-AUTH-CLIENT-SIGNATURE-V1\0" .. challenge.auth_message)
+    local clientKey = xorBytes(suppliedProof, signature)
+    local calculatedStoredKey = self.crypto.sha256(clientKey or "")
+    local valid = clientKey ~= nil and constantTimeEqual(calculatedStoredKey, storedKey)
+
+    if not valid then
+        local failures = (type(user.failed_attempts) == "number" and user.failed_attempts or 0) + 1
+        user.failed_attempts = failures
+        if failures >= MAX_FAILURES then
+            user.failed_attempts = 0
+            user.locked_until = self.clock() + LOCKOUT_MS
+        end
+        local committed, commitError = self.db:commit({
+            { op = "delete", table = "auth_challenges", key = device.session_id },
+            { op = "put", table = "users", key = user.user_id, value = user },
+            self:_audit("auth_failed", user.user_id, device, tostring(failures)),
+        }, { type = "auth_failed", user_id = user.user_id, device_id = device.device_id })
+        if not committed then return nil, "authentication failure could not be recorded: " .. tostring(commitError) end
+        return nil, "authentication rejected"
+    end
+
+    user.failed_attempts = 0
+    user.locked_until = 0
+    user.last_login_at = self.clock()
+    local committed, commitError = self.db:commit({
+        { op = "delete", table = "auth_challenges", key = device.session_id },
+        { op = "put", table = "users", key = user.user_id, value = user },
+        self:_audit("auth_succeeded", user.user_id, device, user.role),
+    }, { type = "auth_succeeded", user_id = user.user_id, device_id = device.device_id })
+    if not committed then return nil, "authentication success could not be recorded: " .. tostring(commitError) end
+
+    local serverProof = self.crypto.hmacSha256(serverKey,
+        "NOVA-AUTH-SERVER-SIGNATURE-V1\0" .. challenge.auth_message)
+    local authSession = {
+        user_id = user.user_id,
+        role = user.role,
+        device_id = device.device_id,
+        network_session_id = device.session_id,
+        user_auth_epoch = user.auth_epoch,
+        expires_at = math.min(self.clock() + self.sessionTTL, self.clock() + 300000),
+    }
+    self.sessions[device.session_id] = authSession
+    return {
+        ok = true,
+        user_id = user.user_id,
+        role = user.role,
+        display_name = user.display_name,
+        expires_at = authSession.expires_at,
+        server_proof = toHex(serverProof),
+    }
+end
+
+function Auth:principal(device)
+    if type(device) ~= "table" or type(device.device_id) ~= "string"
+        or type(device.session_id) ~= "string" then
+        return nil, "authenticated device session required"
+    end
+    local session = self.sessions[device.session_id]
+    if not session or session.device_id ~= device.device_id
+        or session.expires_at <= self.clock() then
+        self.sessions[device.session_id] = nil
+        return nil, "user authentication required or expired"
+    end
+    local user = self.db:get("users", session.user_id)
+    if type(user) ~= "table" or user.status ~= "active"
+        or user.installation_id ~= self.installationId
+        or user.auth_epoch ~= session.user_auth_epoch
+        or user.role ~= session.role
+        or not deviceCanUseRole(device.device_role, user.role) then
+        self.sessions[device.session_id] = nil
+        return nil, "user credential is disabled or changed"
+    end
+    return {
+        user_id = session.user_id,
+        role = session.role,
+        device_id = device.device_id,
+        session_id = device.session_id,
+        device_role = device.device_role,
+        display_name = user.display_name,
+    }
+end
+
+function Auth:logout(device)
+    if type(device) ~= "table" or type(device.session_id) ~= "string" then return false end
+    local session = self.sessions[device.session_id]
+    if session then
+        self.db:commit({
+            { op = "put", table = "audit_events", key = "auth-logout-" .. session.user_id .. "-" .. tostring(self.db:integrity().sequence + 1),
+              value = { type = "auth_logout", user_id = session.user_id, device_id = device.device_id, at = self.clock() } },
+        }, { type = "auth_logout", user_id = session.user_id })
+    end
+    self.sessions[device.session_id] = nil
+    self.db:commit({
+        { op = "delete", table = "auth_challenges", key = device.session_id },
+    }, { type = "auth_logout_challenge_cleanup" })
+    return true
+end
+
+return Auth
