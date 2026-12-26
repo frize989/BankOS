@@ -24,6 +24,7 @@ BankOS/
   - server/initialize_database.lua — owner-confirmed first database creation
   - server/bootstrap_admin.lua — owner-confirmed primary NOVA ADMIN public-key bootstrap
   - server/import_enrollment.lua — import signed device request as pending
+  - server/pending_enrollments.lua — read-only pending enrollment review
   - server/admin_console.lua — local signed admin command console
   - server/main.lua — manually launched ping-only diagnostic server
   - client/initialize_counters.lua — explicit local counter journal initialization
