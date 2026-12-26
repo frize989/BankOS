@@ -2,6 +2,7 @@
 -- The password is held only in memory and is never sent over Rednet.
 local Client = {}
 Client.__index = Client
+Client.pbkdf2Yielding = pbkdf2Yielding
 
 local function fromHex(value, bytes)
     if type(value) ~= "string" or #value ~= bytes * 2 or value:find("[^%x]") then return nil end
@@ -18,6 +19,31 @@ local function xorBytes(left, right)
     end
     return table.concat(output)
 end
+local function pbkdf2Yielding(crypto, password, salt, iterations)
+    if type(password) ~= "string" or type(salt) ~= "string" or #salt < 16
+        or type(iterations) ~= "number" or iterations < 1
+        or iterations > 200000 or iterations % 1 ~= 0 then
+        return nil, "invalid PBKDF2 arguments"
+    end
+    -- PBKDF2-HMAC-SHA256, one 32-byte output block. Yield periodically so the
+    -- pure-Lua hash loop does not monopolize a CC:Tweaked computer.
+    local u, err = crypto.hmacSha256(password, salt .. string.char(0, 0, 0, 1))
+    if not u then return nil, err end
+    local output = u
+    for index = 2, iterations do
+        u, err = crypto.hmacSha256(password, u)
+        if not u then return nil, err end
+        output = xorBytes(output, u)
+        if not output then return nil, "PBKDF2 accumulator failure" end
+        if index % 64 == 0 and os and type(os.queueEvent) == "function"
+            and type(os.pullEvent) == "function" then
+            os.queueEvent("bankos_auth_kdf_yield")
+            os.pullEvent("bankos_auth_kdf_yield")
+        end
+    end
+    return output
+end
+
 local function constantTimeEqual(left, right)
     if type(left) ~= "string" or type(right) ~= "string" or #left ~= #right then return false end
     local difference = 0
@@ -62,7 +88,7 @@ function Client:proof(challenge)
     end
     local salt = fromHex(challenge.salt, 16)
     if not salt then return nil, "invalid challenge salt" end
-    local saltedPassword, deriveError = self.crypto.pbkdf2(self.password, salt, challenge.iterations)
+    local saltedPassword, deriveError = pbkdf2Yielding(self.crypto, self.password, salt, challenge.iterations)
     if not saltedPassword then return nil, deriveError end
     local clientKey = self.crypto.hmacSha256(saltedPassword, "NOVA Client Key")
     local storedKey = self.crypto.sha256(clientKey)
