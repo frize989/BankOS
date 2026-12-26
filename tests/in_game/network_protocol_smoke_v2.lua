@@ -154,7 +154,22 @@ local hello5 = assert(client:begin())
 local welcome5 = assert(restartedServer:acceptHello(hello5))
 assert(client:finish(welcome5))
 
+-- A disable/re-enable cycle must invalidate the old session even when
+-- the device sent no packet while disabled.
+local beforeToggle = assert(client:seal({ action = "before-toggle" }, "test.ping"))
 device.status = "disabled"
+device.auth_epoch = device.auth_epoch + 1
+device.status = "active"
+device.auth_epoch = device.auth_epoch + 1
+local staleAfterToggle, staleToggleError = restartedServer:open(beforeToggle)
+assert(not staleAfterToggle and staleToggleError:find("epoch"))
+
+-- A fresh handshake works after reactivation; a later disable blocks it.
+local hello6 = assert(client:begin())
+local welcome6 = assert(restartedServer:acceptHello(hello6))
+assert(client:finish(welcome6))
+device.status = "disabled"
+device.auth_epoch = device.auth_epoch + 1
 local disabledFrame = assert(client:seal({ action = "must-not-pass" }, "test.ping"))
 local disabledResult, disabledError = restartedServer:open(disabledFrame)
 assert(not disabledResult and disabledError:find("disabled"))
