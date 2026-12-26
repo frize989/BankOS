@@ -19,7 +19,7 @@ def allowed(path: str) -> bool:
         return False
     if path == "nova.lua":
         return True
-    if path in {"config/server.example.lua", "config/client.example.lua"}:
+    if path in {"config/server.example.lua", "config/client.example.lua", "config/role.example.lua"}:
         return True
     if path == "lib/updater.lua":
         return False
