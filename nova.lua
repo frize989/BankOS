@@ -133,6 +133,7 @@ while true do
     print("11. Initialize user authentication (first setup)")
     print("12. Import pending user credential")
     print("13. Review pending user credentials")
+    print("14. Migrate existing device request counter")
     print("0. Exit to shell")
     print("")
     write("Select: ")
@@ -164,6 +165,8 @@ while true do
         runScript("src/server/import_user.lua", "IMPORT USER CREDENTIAL")
     elseif choice == "13" then
         runScript("src/server/pending_users.lua", "PENDING USER CREDENTIALS")
+    elseif choice == "14" then
+        runScript("src/client/migrate_request_counter.lua", "MIGRATE CLIENT REQUEST COUNTER")
     elseif choice == "0" then
         term.clear()
         term.setCursorPos(1, 1)
