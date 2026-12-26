@@ -2,7 +2,7 @@
 
 ## Transport boundary
 
-Rednet is an untrusted message transport. It does not provide confidentiality, authentication, integrity, authorization, or replay protection. The protocol module returns Lua tables; a Rednet listener, wire-size guard, message router, and bank-service integration are separate work and are not yet implemented.
+Rednet is an untrusted message transport. It does not provide confidentiality, authentication, integrity, authorization, or replay protection. Generic transport adapters now exist in lib/rednet_server.lua and lib/rednet_client.lua. They exchange JSON strings, open available modems, apply a raw-message size limit, and apply a basic per-Rednet-sender rate limit on the server. They are not started by the BankOS boot flow and are not yet wired to a finished application router or bank-service authorization layer.
 
 ## Implemented protocol: bankos_secure_v1
 
@@ -73,10 +73,10 @@ Pin the printed server public-key hex on every client through a trusted installa
 
 This is static-static X25519; it does **not** provide forward secrecy. Later compromise of a device private key or the server private key can expose previously recorded sessions for that device. Rotating keys requires a coordinated reprovisioning procedure.
 
-CC:Tweaked is not a secure enclave. Anyone with sufficient world/operator or filesystem access may inspect runtime keys, memory, or traffic. The database journal does not provide rollback resistance. There is no completed recovery ceremony, key rotation manager, authenticated transport listener, per-device rate limiter, or live in-game validation yet.
+CC:Tweaked is not a secure enclave. Anyone with sufficient world/operator or filesystem access may inspect runtime keys, memory, or traffic. The database journal does not provide rollback resistance. There is no completed recovery ceremony, key rotation manager, automatic server bootstrap, per-device rate limiter, or live in-game validation yet. The basic Rednet rate limiter is keyed by Rednet sender ID, not a durable device identity.
 
-This layer authenticates a device, not a customer or banker. Server.open returns a device principal containing device ID, assigned device role, session ID, and message type; it does not create the user_id principal required by lib/bank_service.lua. Customer login, banker login, production RBAC, account ownership checks, and application operation allowlists must be implemented before routing frames to financial operations.
+This layer authenticates a device, not a customer or banker. Server.open returns a device principal containing device ID, assigned device role, session ID, and message type; it does not create the user_id principal required by lib/bank_service.lua. The Rednet server adapter requires an injected handler; that handler must explicitly allowlist message types and deny operations the device role cannot perform. Customer login, banker login, production RBAC, and account ownership checks must be implemented before routing frames to financial operations.
 
 ## Reliability
 
-A financial client must keep its application request_id stable when retrying an uncertain operation, while transmitting the retry in a new authenticated frame with a new sequence number. A network timeout is not proof that a transaction failed. The central ledger's idempotency outcome remains authoritative.
+A financial client must keep its application request_id stable when retrying an uncertain operation, while transmitting the retry in a new authenticated frame with a new sequence number. A network timeout is not proof that a transaction failed. The Rednet client abandons the uncertain session after a request timeout; the next request establishes a fresh session. The caller must retry the same financial request with the exact same request_id and payload. The central ledger's idempotency outcome remains authoritative.
