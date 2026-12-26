@@ -15,6 +15,7 @@ backups/
 *.journal
 *.secret
 *.enrollment.json
+*.user-credential.json
 *.admin-command.json
 enrollment*.json
 *.pin
