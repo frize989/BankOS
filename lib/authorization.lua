@@ -50,9 +50,9 @@ function Authorization:authorize(principal, permission, request)
         local accountId = request.account_id
         if not validId(accountId, 48) then return false, "valid account_id required" end
         local account = self.db:get("accounts", accountId)
-        if not account or account.status ~= "active" then return false, "account is unavailable" end
-        if principal.role == "customer" and account.owner_id ~= principal.user_id then
-            return false, "account access denied"
+        if not account or account.status ~= "active"
+            or (principal.role == "customer" and account.owner_id ~= principal.user_id) then
+            return false, "account is unavailable"
         end
         return true
     end
