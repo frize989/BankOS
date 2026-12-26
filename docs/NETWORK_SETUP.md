@@ -56,7 +56,7 @@ Transfer the JSON request to /data/enrollments/atm-lobby-01.json on the central 
 lua src/server/import_enrollment.lua
 ~~~
 
-The script verifies the offline Ed25519 signature and adds the device in pending state. It cannot approve or activate a device.
+The script verifies the offline Ed25519 signature and adds the device in pending state. It cannot approve or activate a device. Review the request list with lua src/server/pending_enrollments.lua before creating the approval command.
 
 ## 3. Approve with NOVA ADMIN
 
