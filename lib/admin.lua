@@ -143,6 +143,9 @@ function Admin:authorize(command)
 
     local registry = decode(readAll(self.registryPath))
     if not registry or type(registry.admins) ~= "table" then return nil, "administrator registry unavailable" end
+    if registry.installation_id ~= self.installationId then
+        return nil, "administrator registry belongs to another installation"
+    end
     local credential = registry.admins[command.admin_id]
     if not credential or credential.revoked == true then return nil, "administrator credential is not active" end
     local publicKey = fromHex(credential.public_key, 32)
