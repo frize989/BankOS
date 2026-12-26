@@ -75,6 +75,9 @@ function Registry:_load()
     if not fs.exists(self.path) then return nil end
     local value = decode(readAll(self.path))
     if not value or type(value.admins) ~= "table" then return nil, "administrator registry is corrupt" end
+    if value.installation_id ~= self.installationId then
+        return nil, "administrator registry belongs to another installation"
+    end
     return value
 end
 
@@ -139,6 +142,7 @@ function Registry:grant(actor, adminId, publicKeyHex, permissions)
         ["process.list"] = true, ["process.status"] = true,
         ["process.stop"] = true, ["process.force_stop"] = true,
         ["process.restart"] = true, ["session.terminate"] = true,
+        ["device.disable"] = true, ["device.enable"] = true, ["device.revoke"] = true,
     }
     local cleanPermissions = {}
     for permission, enabled in pairs(permissions) do
