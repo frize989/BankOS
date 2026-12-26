@@ -13,6 +13,11 @@ return {
 
     -- Authenticated banking service limits.
     user_session_ttl_ms = 300000,
+    user_max_sessions = 128,
+    auth_max_pending_challenges = 256,
+    auth_rate_window_ms = 60000,
+    auth_requests_per_window = 10,
+    auth_rate_buckets = 1024,
     bank_rate_window_ms = 10000,
     bank_requests_per_window = 20,
     bank_rate_buckets = 1024,
