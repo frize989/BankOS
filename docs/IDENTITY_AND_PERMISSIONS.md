@@ -18,12 +18,12 @@ UNPROVISIONED -> ENROLLMENT_PENDING -> REGISTERED -> ACTIVE
 1. Installer creates a random installation-local device identifier and an enrollment request.
 2. Device identity keys are generated offline. The Ed25519 signing key stays offline; the device X25519 private key is securely imported to the endpoint runtime for authenticated transport.
 3. Installer records role as a requested role, not an authorized role.
-4. Device contacts the configured server and submits its enrollment request.
-5. Server marks it pending and grants no financial or administrative permissions.
-6. NOVA ADMIN reviews device ID, requested role, computer ID, software version, and enrollment challenge.
-7. Administrator approves or rejects the exact request.
-8. Server registers the public identity, assigned role, server association, and policy.
-9. Device performs authenticated handshake and receives only its assigned capabilities.
+4. Installer transfers the offline-signed enrollment JSON to the server and imports it with the local enrollment utility.
+5. Server verifies the Ed25519 signature, marks the device pending, and grants no permissions.
+6. Primary NOVA ADMIN reviews the device ID, requested role, computer ID, software version, and provisioning ID.
+7. Primary administrator signs a short-lived device.enroll.approve command offline; the local NOVA ADMIN console verifies and executes it.
+8. Approval atomically activates the device, assigns its server-approved role, and initializes replay counters.
+9. Device performs the authenticated X25519 handshake; this proves device identity only, not a customer or banker login.
 10. Revocation invalidates sessions and rejects future requests. Re-enrollment requires a fresh approval.
 
 Copying a device data folder must not create a second trusted device. If a private credential is copied, treat the original identity as compromised and revoke it.
@@ -43,7 +43,7 @@ python tools/sign_device_enrollment.py --ed25519-private-key device-keys/device-
 
 The first tool generates separate Ed25519 and X25519 keys with OpenSSL. The second signs the public enrollment metadata. Private keys stay offline; only their public keys and the signed request are imported. Keep the private files in encrypted storage with a secure backup. The `.gitignore` excludes the generated key directory and enrollment artifacts.
 
-The registry is not yet connected to a Rednet listener or live session handshake. Device status and public-key records are not sufficient to accept financial requests.
+Enrollment import is currently a local file workflow, not a Rednet enrollment endpoint. The signed-command admin console can approve a pending device. The device/session protocol checks active status on each server frame, but device authentication alone is not sufficient to accept financial requests.
 
 ## NOVA ADMIN lifecycle
 1. Create: initialize the first administrator through a local, owner-controlled bootstrap ceremony while the server is in an uninitialized administrative state.
