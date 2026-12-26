@@ -10,4 +10,10 @@ return {
     max_hello_bytes = 4096,
     rate_window_ms = 10000,
     max_messages_per_sender = 30,
+
+    -- Authenticated banking service limits.
+    user_session_ttl_ms = 300000,
+    bank_rate_window_ms = 10000,
+    bank_requests_per_window = 20,
+    bank_rate_buckets = 1024,
 }
