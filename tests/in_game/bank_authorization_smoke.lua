@@ -110,7 +110,7 @@ assert(service:handle(customerA, { type = "account.balance", account_id = "acct_
 local crossBalance, crossBalanceError = service:handle(customerA, {
     type = "account.balance", account_id = "acct_b",
 })
-assert(not crossBalance and crossBalanceError:find("access denied"))
+assert(not crossBalance and crossBalanceError:find("unavailable"))
 
 local cannotOpen, cannotOpenError = service:handle(customerA, {
     type = "account.open", account_id = "acct_evil", owner_id = "customer_a",
@@ -143,14 +143,14 @@ assert(missingStatus.status == "not_found")
 local hiddenStatus, hiddenStatusError = service:handle(customerA, {
     type = "transaction.status", account_id = "acct_b", request_id = "owner-check-0002",
 })
-assert(not hiddenStatus and hiddenStatusError:find("access denied"))
+assert(not hiddenStatus and hiddenStatusError:find("unavailable"))
 assert(service:handle(customerA, { type = "account.balance", account_id = "acct_a" }).balance == 375)
 assert(service:handle(customerB, { type = "account.balance", account_id = "acct_b" }).balance == 125)
 
 local hiddenHistory, hiddenHistoryError = service:handle(customerA, {
     type = "transaction.history", account_id = "acct_b", limit = 10,
 })
-assert(not hiddenHistory and hiddenHistoryError:find("access denied"))
+assert(not hiddenHistory and hiddenHistoryError:find("unavailable"))
 
 local extraField, extraFieldError = service:handle(customerA, {
     type = "account.balance", account_id = "acct_a", owner_id = "customer_b",
