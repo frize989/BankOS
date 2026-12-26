@@ -95,7 +95,7 @@ On a trusted workstation, create a customer passphrase verifier bundle:
 python tools/provision_user_credential.py --user-id customer_001 --display-name "Customer One" --role customer --output customer_001.user-credential.json
 ~~~
 
-The tool prompts for a passphrase twice. Use a unique passphrase of at least 16 characters. The plaintext passphrase is never written to the file; the bundle contains a random salt and SCRAM-style verifier keys. The default 20,000 PBKDF2 iterations must be benchmarked on the target CC:Tweaked computer; raising the value improves offline guessing resistance but increases login CPU time.
+The tool prompts for a passphrase twice. Use a unique passphrase of at least 16 characters. The plaintext passphrase is never written to the file; the bundle contains a random salt and SCRAM-style verifier keys. The default 20,000 PBKDF2 iterations must be benchmarked on the target CC:Tweaked computer; raising the value improves offline guessing resistance but increases login CPU time. The client yields periodically during the pure-Lua PBKDF2 loop so other CC:Tweaked tasks can run.
 
 Transfer the bundle securely to /data/user-enrollments/customer_001.json on the server and import it:
 
