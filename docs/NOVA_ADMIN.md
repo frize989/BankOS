@@ -1,7 +1,7 @@
 # NOVA ADMIN Registry and Service Supervisor
 
 ## First primary administrator
-The initial registry is created locally on the BankOS server. The owner imports a public Ed25519 key generated in a trusted offline environment. The private key never enters the game. The bootstrap API requires the exact local confirmation phrase `INITIALIZE NOVA ADMIN ON THIS COMPUTER` and refuses to overwrite an existing registry.
+The initial registry is created locally on the BankOS server by lua src/server/bootstrap_admin.lua. Generate the Ed25519 keypair offline with python tools/provision_admin_key.py; import only the printed public key. The private key never enters the game. Bootstrap requires the exact local confirmation phrase INITIALIZE NOVA ADMIN ON THIS COMPUTER and refuses to overwrite an existing registry.
 
 The administrator ID is derived from the first 12 bytes of SHA-256(public key). It is an identifier, not a secret.
 
@@ -15,7 +15,7 @@ The operator can sign a command envelope on a trusted workstation with `tools/si
 python tools/sign_admin_command.py --private-key admin-signing-private.pem --installation-id YOUR_INSTALLATION_ID --admin-id YOUR_ADMIN_ID --command-id cmd-unique-001 --issued-at 1700000000000 --expires-at 1700000030000 --operation process.list --output command.json
 ```
 
-Use current Unix epoch milliseconds for timestamps and a new command ID every time. For destructive operations, obtain the short-lived confirmation token from the server workflow and pass it with `--confirmation`. Do not send the private key to the Minecraft computer. The signed JSON envelope is the only artifact sent to BankOS. The utility is a signing primitive, not yet an interactive console or transport client.
+Use current Unix epoch milliseconds for timestamps and a new command ID every time. For destructive operations, obtain the short-lived confirmation token from the server workflow and pass it with `--confirmation`. Do not send the private key to the Minecraft computer. The signed JSON envelope is the only artifact sent to BankOS. Run lua src/server/admin_console.lua to open the local signed-command console. It accepts a pasted one-line JSON envelope and routes verified operations through the dispatcher. It is local-only; signed admin commands are not transported over Rednet.
 
 ## Signed commands
 `lib/admin.lua` verifies an Ed25519 signature over a newline-delimited canonical command payload. It checks installation binding, administrator status, time window, operation allowlist, permission, and command replay. The command ID is persisted before authorization is returned, so a crash can consume a command but cannot make it reusable.
@@ -27,7 +27,7 @@ Destructive commands require a short-lived confirmation token and an injected se
 
 `forceStop` detaches the registered handler. It does not kill an arbitrary Lua program, Minecraft process, or Windows process. Handlers must never block on `os.pullEvent` or perform long synchronous work. The updater and bootloader are outside the remotely managed service set.
 
-`lib/admin_dispatch.lua` connects the verifier to the cooperative supervisor. `lib/admin_console.lua` provides a local console that accepts signed JSON envelopes only; it does not offer unsigned bypass commands. Wire the registry callback as `function(op, params, actor) return registry:handleCommand(op, params, actor) end`. It implements process list/status/stop/force-stop/restart and exposes callback hooks for session termination, device revocation, administrator registry changes, and system control. Those callback-backed operations fail closed when no handler is configured.
+`lib/admin_dispatch.lua` connects the verifier to the cooperative supervisor. `lib/admin_console.lua` provides a local console that accepts signed JSON envelopes only; it does not offer unsigned bypass commands. Wire the registry callback as `function(op, params, actor) return registry:handleCommand(op, params, actor) end`. It implements process list/status/stop/force-stop/restart and exposes callback hooks for session termination, device lifecycle, administrator registry changes, and system control. The local console currently wires device approval/enable/disable/revoke to the registry, but destructive commands fail closed because a confirmation-token verifier is not configured. Device approval is primary-only.
 
 ## In-game smoke tests
 Run on a disposable CC:Tweaked computer after installing the repository files:
