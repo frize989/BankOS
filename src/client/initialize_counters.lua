@@ -1,6 +1,15 @@
 -- Explicit first-install initializer for device-local network counters.
 -- Run once on a new endpoint: lua src/client/initialize_counters.lua
-local path = "/data/network-counters.journal"
+if not fs.exists("/config/bankos-client.lua") then
+    error("Missing /config/bankos-client.lua; configure the device first.")
+end
+local configOk, config = pcall(dofile, "/config/bankos-client.lua")
+if not configOk or type(config) ~= "table" then error("Invalid client configuration: " .. tostring(config)) end
+local path = config.counter_database_path or "/data/network-counters.journal"
+
+if type(path) ~= "string" or path == "" or path:sub(1, 1) ~= "/" then
+    error("counter_database_path must be an absolute CC:Tweaked path")
+end
 
 if fs.exists(path) then
     print("Refusing to overwrite an existing counter journal.")
