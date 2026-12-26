@@ -77,4 +77,5 @@ The example intentionally denies all requests until real authorization is instal
 - No funding, cash deposit/withdrawal, fee, refund, or merchant settlement workflows.
 - No database snapshots, compaction, restore, or anti-rollback.
 - No power-loss guarantees until tested in the target Minecraft/mod version.
+- The client persists an uncertain transfer's exact payload and request ID; transaction.status can reconcile committed/not-found/indeterminate outcomes. The reconciliation protocol and UI have not been executed in Minecraft.
 - Initial end-to-end auth/authorization smoke tests are committed but have not been executed in Minecraft.
