@@ -76,6 +76,7 @@ local authClient = AuthClient.new({ crypto = Crypto })
 
 local loggedIn = false
 local loggedInRole = nil
+local loggedInUserId = nil
 local PENDING_TRANSFER_PATH = "/data/pending-transfer.json"
 
 local function loadPendingTransfer()
@@ -90,6 +91,8 @@ local function loadPendingTransfer()
     local ok, record = pcall(textutils.unserializeJSON, encoded)
     if not ok or type(record) ~= "table" or record.format ~= 1
         or record.device_id ~= config.device_id
+        or type(record.user_id) ~= "string"
+        or not record.user_id:match("^[%w_%-]+$")
         or type(record.request_id) ~= "string"
         or type(record.payload) ~= "table"
         or record.payload.type ~= "transaction.transfer"
@@ -223,6 +226,7 @@ local function login()
     print("Role: " .. tostring(resultResponse.result.role))
     print("Session expires at (epoch ms): " .. tostring(resultResponse.result.expires_at))
     loggedInRole = resultResponse.result.role
+    loggedInUserId = userId
     sleep(2)
     return true
 end
@@ -312,6 +316,13 @@ local function reconcilePendingTransfer()
     end
 
     local payload = pending.payload
+    if pending.user_id ~= loggedInUserId then
+        print("This pending transfer belongs to NOVA ID " .. tostring(pending.user_id) .. ".")
+        print("Log in as that user to reconcile it. The record has been preserved.")
+        pause()
+        return
+    end
+
     print("PENDING TRANSFER")
     print("Source: " .. tostring(payload.from_account))
     print("Destination: " .. tostring(payload.to_account))
@@ -428,6 +439,7 @@ local function transfer()
     local saved, saveError = savePendingTransfer({
         format = 1,
         device_id = config.device_id,
+        user_id = loggedInUserId,
         request_id = requestId,
         payload = payload,
         created_at = os.epoch("utc"),
@@ -516,11 +528,13 @@ while true do
             client:close()
             loggedIn = false
             loggedInRole = nil
+            loggedInUserId = nil
             sleep(1)
         elseif choice == "0" then
             client:request({}, "auth.logout")
             client:close()
             loggedInRole = nil
+            loggedInUserId = nil
             break
         else print("Unknown option."); sleep(1) end
     end
