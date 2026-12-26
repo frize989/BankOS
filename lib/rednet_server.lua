@@ -68,7 +68,7 @@ function RednetServer:openModems()
 end
 
 function RednetServer:_allowSender(sender)
-    if type(sender) ~= "number" or sender < 0 or sender % 1 ~= 0 then return false end
+    if type(sender) ~= "number" or sender < 0 or sender > 65535 or sender % 1 ~= 0 then return false end
     local now = self.clock()
     if now - self.lastSweep >= 30000 then
         for senderId, bucket in pairs(self.rateBuckets) do
@@ -127,7 +127,11 @@ function RednetServer:handle(sender, rawMessage)
             self:_report(sender, ok and handshakeError or welcome)
             return nil, ok and handshakeError or tostring(welcome)
         end
-        return self:_send(sender, welcome)
+        local sent, sendError = self:_send(sender, welcome)
+        if not sent and type(self.sessionServer.close) == "function" then
+            self.sessionServer:close(welcome.session_id)
+        end
+        return sent, sendError
     end
 
     if envelope.type ~= "data" then
@@ -161,7 +165,11 @@ function RednetServer:handle(sender, rawMessage)
         self:_report(sender, sealError)
         return nil, sealError
     end
-    return self:_send(sender, frame)
+    local sent, sendError = self:_send(sender, frame)
+    if not sent and type(self.sessionServer.close) == "function" then
+        self.sessionServer:close(principal.session_id)
+    end
+    return sent, sendError
 end
 
 function RednetServer:serve()
