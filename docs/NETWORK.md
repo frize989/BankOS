@@ -81,8 +81,8 @@ The device session is followed by a separate SCRAM-style challenge-response flow
 6. Every financial request must include the current authenticated network frame and is converted into a user principal by Auth:principal. Authorization:authorize revalidates the user session, role, device binding, user auth_epoch, and account ownership on every operation.
 
 Implemented roles and capabilities:
-- customer on ATM or shop device: read only owned accounts/history; transfer only from an owned account to an active destination.
-- banker on banker device: open an account for an active customer and read account/history data. Banker transfers are not enabled.
+- customer on ATM or shop device: list only their own active accounts, read their balances/history, and transfer only from an owned account to an active destination.
+- banker on banker device: list active accounts with owner IDs, read account/history data, and open an account for an active customer. Banker transfers are not enabled.
 - merchant on shop device: authentication exists, but merchant payment operations are not implemented.
 
 The client terminal is src/client/banking_terminal.lua. It supports login, balance, history, customer transfers, and banker account opening. Each device also has a durable request_counter used to generate unique request IDs. Before sending a transfer, the client stores the exact payload and request ID in /data/pending-transfer.json. After a timeout, the user must log in again and select Reconcile pending transfer. The server-side transaction.status operation checks the idempotency record for an account the user is authorized to access. If committed, the receipt is returned; if the database is read-only and no receipt is visible, the result is indeterminate and no new transfer should be created. If the healthy journal reports not_found, the exact same request ID and payload can be retried.
