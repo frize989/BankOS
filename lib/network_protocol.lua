@@ -413,10 +413,9 @@ function Server:acceptHello(hello)
     if activeCount >= self.maxSessions then return nil, "server session capacity reached" end
 
     local state = self.database:get("network_device_counters", hello.device_id)
-        or { last_client_counter = 0, server_counter = 0 }
     if type(state) ~= "table" or not validCounter(state.last_client_counter, true)
         or not validCounter(state.server_counter, true) then
-        return nil, "persistent device counter state is malformed; recovery required"
+        return nil, "persistent device counter state is missing or malformed; recovery required"
     end
     if hello.client_counter <= state.last_client_counter then
         return nil, "replayed or stale client handshake counter"
