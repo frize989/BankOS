@@ -85,7 +85,8 @@ local function validPath(path)
     if path:find("..", 1, true) or path:find("//", 1, true) then return false end
     if path == "lib/updater.lua" then return false end
     if path == "nova.lua" then return true end
-    if path == "config/server.example.lua" or path == "config/client.example.lua" then return true end
+    if path == "config/server.example.lua" or path == "config/client.example.lua"
+        or path == "config/role.example.lua" then return true end
     if path:match("^lib/") or path:match("^src/") or path:match("^vendor/ccryptolib/") then
         return path:match("%.lua$") ~= nil or path:match("^vendor/ccryptolib/LICENSE$") ~= nil
     end
