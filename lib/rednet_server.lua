@@ -33,7 +33,9 @@ function RednetServer.new(options)
     self.maxHelloBytes = options.maxHelloBytes or 4096
     self.rateWindowMs = options.rateWindowMs or 10000
     self.maxMessagesPerWindow = options.maxMessagesPerWindow or 30
+    self.maxRateBuckets = options.maxRateBuckets or 1024
     self.rateBuckets = {}
+    self.rateBucketCount = 0
     self.lastSweep = 0
     self.running = false
     assert(self.maxWireBytes >= 4096 and self.maxWireBytes <= 262144, "invalid maxWireBytes")
@@ -75,12 +77,18 @@ function RednetServer:_allowSender(sender)
         for senderId, bucket in pairs(self.rateBuckets) do
             if now - bucket.startedAt > self.rateWindowMs * 2 then
                 self.rateBuckets[senderId] = nil
+                self.rateBucketCount = math.max(0, self.rateBucketCount - 1)
             end
         end
         self.lastSweep = now
     end
     local bucket = self.rateBuckets[sender]
-    if not bucket or now - bucket.startedAt >= self.rateWindowMs then
+    if not bucket then
+        if self.rateBucketCount >= self.maxRateBuckets then return false end
+        bucket = { startedAt = now, count = 0 }
+        self.rateBuckets[sender] = bucket
+        self.rateBucketCount = self.rateBucketCount + 1
+    elseif now - bucket.startedAt >= self.rateWindowMs then
         bucket = { startedAt = now, count = 0 }
         self.rateBuckets[sender] = bucket
     end
