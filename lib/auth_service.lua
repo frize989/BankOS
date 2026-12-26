@@ -9,6 +9,8 @@ local CHALLENGE_TTL = 30000
 local SESSION_TTL = 300000
 local MAX_FAILURES = 5
 local LOCKOUT_MS = 300000
+local DEFAULT_MAX_SESSIONS = 128
+local DEFAULT_MAX_PENDING_CHALLENGES = 256
 
 local function fromHex(value, bytes)
     if type(value) ~= "string" or #value ~= bytes * 2 or value:find("[^%x]") then return nil end
@@ -70,9 +72,57 @@ function Auth.new(options)
     self.installationId = options.installationId
     self.clock = options.clock or function() return os.epoch("utc") end
     self.sessionTTL = options.sessionTTL or SESSION_TTL
+    self.maxSessions = options.maxSessions or DEFAULT_MAX_SESSIONS
+    self.maxPendingChallenges = options.maxPendingChallenges or DEFAULT_MAX_PENDING_CHALLENGES
     self.sessions = {}
     assert(self.sessionTTL >= 30000 and self.sessionTTL <= 900000, "auth session TTL must be 30 seconds..15 minutes")
+    assert(self.maxSessions >= 1 and self.maxSessions <= 1024, "auth maxSessions must be 1..1024")
+    assert(self.maxPendingChallenges >= 16 and self.maxPendingChallenges <= 2048,
+        "maxPendingChallenges must be 16..2048")
     return self
+end
+
+function Auth:_pruneSessions()
+    local now = self.clock()
+    local count = 0
+    for sessionId, session in pairs(self.sessions) do
+        local user = self.db:get("users", session.user_id)
+        if session.expires_at <= now or type(user) ~= "table" or user.status ~= "active"
+            or user.auth_epoch ~= session.user_auth_epoch or user.role ~= session.role then
+            self.sessions[sessionId] = nil
+        else
+            count = count + 1
+        end
+    end
+    return count
+end
+
+function Auth:_pruneChallenges()
+    local rows, scanError = self.db:scan("auth_challenges")
+    if not rows then return nil, scanError end
+    local now, active = self.clock(), 0
+    local expired = {}
+    for _, row in ipairs(rows) do
+        local challenge = row.value
+        if type(challenge) ~= "table" or type(challenge.expires_at) ~= "number"
+            or challenge.expires_at < 0 then
+            return nil, "authentication challenge table is malformed; maintenance required"
+        end
+        if challenge.expires_at <= now then
+            expired[#expired + 1] = { op = "delete", table = "auth_challenges", key = row.key }
+        else
+            active = active + 1
+        end
+    end
+    while #expired > 0 do
+        local batch = {}
+        for _ = 1, math.min(100, #expired) do
+            batch[#batch + 1] = table.remove(expired)
+        end
+        local committed, commitError = self.db:commit(batch, { type = "auth_challenge_expiry_cleanup" })
+        if not committed then return nil, commitError end
+    end
+    return active
 end
 
 function Auth:_audit(action, userId, device, detail)
@@ -95,6 +145,13 @@ function Auth:_audit(action, userId, device, detail)
 end
 
 function Auth:begin(device, request)
+    local activeSessions = self:_pruneSessions()
+    if activeSessions >= self.maxSessions then return nil, "user authentication session capacity reached" end
+    local pendingChallenges, pruneError = self:_pruneChallenges()
+    if pendingChallenges == nil then return nil, pruneError end
+    if pendingChallenges >= self.maxPendingChallenges then
+        return nil, "pending authentication challenge capacity reached"
+    end
     if type(device) ~= "table" or type(device.device_id) ~= "string"
         or type(device.session_id) ~= "string" or type(device.device_role) ~= "string" then
         return nil, "authenticated device session required"
@@ -195,6 +252,7 @@ function Auth:begin(device, request)
 end
 
 function Auth:finish(device, request)
+    self:_pruneSessions()
     if type(device) ~= "table" or type(device.device_id) ~= "string"
         or type(device.session_id) ~= "string" then
         return nil, "authenticated device session required"
@@ -263,6 +321,15 @@ function Auth:finish(device, request)
     }, { type = "auth_succeeded", user_id = user.user_id, device_id = device.device_id })
     if not committed then return nil, "authentication success could not be recorded: " .. tostring(commitError) end
 
+    local activeSessions = self:_pruneSessions()
+    if activeSessions >= self.maxSessions then
+        local deleted, deleteError = self.db:commit({
+            { op = "delete", table = "auth_challenges", key = device.session_id },
+        }, { type = "auth_session_capacity_rejected", user_id = user.user_id })
+        if not deleted then return nil, deleteError end
+        return nil, "user authentication session capacity reached"
+    end
+
     local serverProof = self.crypto.hmacSha256(serverKey,
         "NOVA-AUTH-SERVER-SIGNATURE-V1\0" .. challenge.auth_message)
     local authSession = {
@@ -286,6 +353,7 @@ function Auth:finish(device, request)
 end
 
 function Auth:principal(device)
+    self:_pruneSessions()
     if type(device) ~= "table" or type(device.device_id) ~= "string"
         or type(device.session_id) ~= "string" then
         return nil, "authenticated device session required"
@@ -317,6 +385,7 @@ function Auth:principal(device)
 end
 
 function Auth:validatePrincipal(principal)
+    self:_pruneSessions()
     if type(principal) ~= "table" or type(principal.session_id) ~= "string"
         or type(principal.user_id) ~= "string" or type(principal.device_id) ~= "string"
         or type(principal.role) ~= "string" then
