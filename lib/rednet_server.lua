@@ -71,7 +71,7 @@ function RednetServer:openModems()
 end
 
 function RednetServer:_allowSender(sender)
-    if type(sender) ~= "number" or sender < 0 or sender % 1 ~= 0 then return false end
+    if type(sender) ~= "number" or sender < 0 or sender > 65535 or sender % 1 ~= 0 then return false end
     local now = self.clock()
     if now - self.lastSweep >= 30000 then
         for senderId, bucket in pairs(self.rateBuckets) do
