@@ -3,7 +3,7 @@
 ## First primary administrator
 The initial registry is created locally on the BankOS server by lua src/server/bootstrap_admin.lua. Generate the Ed25519 keypair offline with python tools/provision_admin_key.py; import only the printed public key. The private key never enters the game. Bootstrap requires the exact local confirmation phrase INITIALIZE NOVA ADMIN ON THIS COMPUTER and refuses to overwrite an existing registry.
 
-The administrator ID is derived from the first 12 bytes of SHA-256(public key). It is an identifier, not a secret.
+The administrator ID is derived from the first 12 bytes of SHA-256(public key). It is an identifier, not a secret. The offline signing key can be generated with python tools/provision_admin_key.py; only its public key is imported.
 
 ## Delegated administrators
 Only the primary NOVA ADMIN can use the registry management API to grant or revoke delegated administrators. Delegated permissions can include process list/status/stop/force-stop/restart, session termination, and selected device lifecycle operations. System-wide actions and credential management are not delegable. The primary key cannot be revoked through the ordinary delegated revocation method; a separate recovery ceremony is required.
