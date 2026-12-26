@@ -115,8 +115,10 @@ if not response then
     stop(responseType)
     return
 end
-if responseType ~= "system.pong" or response.ok ~= true then
-    stop("Server rejected diagnostic ping: " .. tostring(response.error or responseType))
+if responseType ~= "system.pong" or response.ok ~= true
+    or response.device_id ~= config.device_id then
+    stop("Server rejected diagnostic ping or returned a mismatched device identity: "
+        .. tostring(response.error or responseType))
     return
 end
 
