@@ -33,10 +33,10 @@ A lost welcome consumes the counters on the server. The client must begin a new 
 - The 72-byte session material is split into client-to-server key (32 bytes), server-to-client key (32 bytes), and distinct 4-byte nonce prefixes for each direction.
 - Each frame uses ChaCha20-Poly1305. Its 12-byte nonce is the directional 4-byte prefix followed by an 8-byte big-endian sequence number.
 - Associated data binds the protocol, session ID, sequence, message type, and direction.
-- Receive sequence must be exactly the next number. Replays, gaps, and out-of-order frames are rejected. An authenticated frame consumes its sequence even if its JSON body is malformed.
+- Receive sequence must be exactly the next number. Replays, gaps, and out-of-order frames are rejected. The Rednet adapter binds each in-memory session to the Rednet sender ID observed during its authenticated hello and rejects later data frames from another sender. This transport binding is an additional routing/anti-misdirection check, not a cryptographic computer-ID identity. An authenticated frame consumes its sequence even if its JSON body is malformed.
 - JSON payloads are limited to 64 KiB and message types must match the protocol's restricted identifier syntax. The application router must still allowlist actual operations.
 
-The default server session lifetime is five minutes. Configurable lifetimes are restricted to 30 seconds through 15 minutes. A device is checked against the registry on every server-side frame. Only one live session per device identity is retained.
+The default server session lifetime is five minutes. Configurable lifetimes are restricted to 30 seconds through 15 minutes. A device is checked against the registry on every server-side frame. Its auth_epoch is captured at handshake; every disable, re-enable, or revoke transition increments the epoch, invalidating all earlier sessions even if no packet arrived while disabled. Only one live session per device identity is retained.
 
 ## Counter persistence
 
