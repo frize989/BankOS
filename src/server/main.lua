@@ -52,7 +52,7 @@ if not privateHex then
     return
 end
 local ProtocolModule = dofile("/lib/network_protocol.lua")
-privateKey = ProtocolModule.decodeHex(privateHex, 32)
+local privateKey = ProtocolModule.decodeHex(privateHex, 32)
 if not privateKey then
     stop("Invalid server private key encoding.")
     return
