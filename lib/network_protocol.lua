@@ -202,9 +202,9 @@ end
 
 function Client:begin()
     self.session = nil
-    local ok, counter = pcall(self.counterStore.next, self.counterStore)
+    local ok, counter, storeError = pcall(self.counterStore.next, self.counterStore)
     if not ok or not validCounter(counter, false) then
-        return nil, "durable client counter allocation failed: " .. tostring(counter)
+        return nil, "durable client counter allocation failed: " .. tostring(ok and storeError or counter)
     end
 
     local shared, sharedError = getSharedSecret(self.crypto, self.devicePrivateKey, self.serverPublicKey)
@@ -521,6 +521,8 @@ function Server:sessionCount()
     return count
 end
 
+Protocol.decodeHex = fromHex
+Protocol.encodeHex = toHex
 Protocol.Client = Client
 Protocol.Server = Server
 return Protocol
