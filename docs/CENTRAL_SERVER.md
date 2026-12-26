@@ -12,7 +12,7 @@ Current allowlisted request types:
 
 Every request is passed through the injected authorization callback. The callback must check current session validity, device status, user status, permission grants, account ownership/scope, account state, and any limits relevant to the operation. The optional rate-limit callback fails closed when it rejects or throws.
 
-The service intentionally does not implement a Rednet listener or accept raw Rednet messages. The early cryptographic session engine now exists in lib/network_protocol.lua, with client-side durable counters in lib/network_counter_store.lua. It returns a device principal only; it is not wired to Rednet or this service, and it does not authenticate a customer or banker. A trusted application session layer and production authorization are still required before financial requests can be routed.
+Generic Rednet transport adapters now exist in lib/rednet_server.lua and lib/rednet_client.lua. The server adapter accepts an injected application handler and passes it only a device principal created by lib/network_protocol.lua. These adapters are not launched by the BankOS boot flow and are not wired to a real banking handler. They do not authenticate a customer or banker. A trusted application session layer and production authorization are still required before financial requests can be routed.
 
 ## Device enrollment registry
 
@@ -70,7 +70,7 @@ The example intentionally denies all requests until real authorization is instal
 
 ## Known gaps
 
-- No Rednet listener, application message router, customer/banker login, or bank-service integration. The static-X25519 session library exists, but is not a complete network server.
+- No automatic Rednet server bootstrap, finished application message router, customer/banker login, or bank-service integration. The generic Rednet adapters and static-X25519 session library exist, but they are not a complete banking server.
 - No customer login, PIN/card authentication, banker login, or session registry.
 - No production RBAC policy or ownership implementation.
 - No funding, cash deposit/withdrawal, fee, refund, or merchant settlement workflows.
