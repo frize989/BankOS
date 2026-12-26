@@ -10,6 +10,7 @@ Current allowlisted request types:
 - `account.list` — requires `account.list`; customer results are scoped to the current user, banker results include owner IDs.
 - `transaction.transfer` — requires `transaction.transfer`.
 - `transaction.history` — requires `transaction.read`.
+- `transaction.status` — requires `transaction.read`; reconciles the idempotency result for an accessible account.
 
 Every request is passed through the injected authorization callback. The callback must check current session validity, device status, user status, permission grants, account ownership/scope, account state, and any limits relevant to the operation. The optional rate-limit callback fails closed when it rejects or throws.
 
